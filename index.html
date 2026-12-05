@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Half Step">
+<meta name="theme-color" content="#6b1530">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Half Step songs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=JetBrains+Mono:wght@400;700&family=Carlito:wght@400;700&family=Arimo:wght@400;700&family=Tinos:wght@400;700&family=Cousine:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm and practical, a tool for the music stand.
+   IDEA: a hymnal: a song index, song pages, and a setlist you play through.
+   PICTURE: the song page itself, chords in hymnal red locked over the lyrics.
+   COLOUR and TYPE: hymnal-cloth burgundy, white pages, red chords; Inter Tight for the app, the song's own font for the sheet.
+   LAYOUT: top bar with Songs / Perform; lists below; song and perform views take the whole screen with a thumb dock. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f0ee,#120d0e);--page:light-dark(#ffffff,#1c1517);--ink:light-dark(#1b1416,#efe7e8);
+  --mute:light-dark(#6d6265,#a99da0);--line:light-dark(#e3dcdd,#33282b);--cloth:#6b1530;--cloth2:#4f0f23;
+  --chord:light-dark(#b0123f,#ff7d9b);--btn:light-dark(#f6eff1,#2a1f22);--on:light-dark(#6b1530,#ff9fb5);--sel:light-dark(#fbe9ee,#3a2229)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--chord);outline-offset:2px}
+header.top{background:var(--cloth);color:#fff;padding:calc(env(safe-area-inset-top) + 8px) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:5}
+.brand{font-weight:700;font-size:19px;display:flex;align-items:center;gap:7px;margin-right:auto;white-space:nowrap}
+.brand svg{width:24px;height:24px}
+.tabs{display:flex;background:rgba(255,255,255,.12);border-radius:22px;padding:3px}
+.tabs button{border:0;background:transparent;color:#fff;min-height:38px;padding:0 14px;border-radius:19px;font-weight:600;font-size:15px}
+.tabs button[aria-selected=true]{background:#fff;color:var(--cloth)}
+main{max-width:900px;margin:0 auto;padding:14px max(12px,env(safe-area-inset-left)) 120px}
+h1{font-size:clamp(24px,5vw,34px);line-height:1.05;margin:4px 0 12px;letter-spacing:-.015em}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.search{flex:1 1 220px;min-height:46px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--page);font-size:16px}
+.btn{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--btn);font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.go{background:var(--cloth);border-color:var(--cloth);color:#fff}
+.btn.danger{color:#c0132f}
+.btn:disabled{opacity:.4}
+.note{font-size:14px;color:var(--mute);margin:0 0 12px}
+.list{list-style:none;margin:0;padding:0;background:var(--page);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.list li{display:flex;align-items:center;gap:10px;padding:0 8px 0 14px;min-height:60px;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.list li.on{background:var(--sel)}
+.list .main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:8px 0;text-align:left;border:0;background:transparent;min-height:58px}
+.list .t{font-weight:600;font-size:17px;line-height:1.25}
+.list .s{font-size:13px;color:var(--mute)}
+.list input[type=checkbox]{width:22px;height:22px;accent-color:var(--cloth);flex:none}
+.keyb{flex:none;min-width:44px;min-height:36px;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:var(--btn);font-weight:700;color:var(--on)}
+.icon{flex:none;width:40px;height:40px;border-radius:10px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;color:var(--mute)}
+.icon svg{width:20px;height:20px}
+.empty{padding:28px 18px;text-align:center;color:var(--mute)}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--page);border-top:1px solid var(--line);padding:10px max(12px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+.selbar b{margin-right:4px}
+/* full-screen views */
+.view{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column}
+.vtop{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 6px) max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));background:var(--cloth);color:#fff}
+.vtop .icon{color:#fff}
+.vtitle{flex:1;font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vbody{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px max(10px,env(safe-area-inset-left)) 18px}
+.sheet{background:#fff;color:#111;border-radius:6px;box-shadow:0 1px 0 var(--line),0 14px 34px -22px rgba(40,5,15,.5);padding:clamp(14px,4vw,40px);max-width:1000px;margin:0 auto}
+.sheet h2{font-family:"Inter Tight",sans-serif;font-size:clamp(20px,4.5vw,30px);margin:0 0 4px;line-height:1.1}
+.sheet .sk{font:14px "Inter Tight",sans-serif;color:#6d6265;margin:0 0 14px}
+pre.song{margin:0;white-space:pre;tab-size:8;line-height:1.4;overflow-x:auto}
+pre.song .cl{color:#b0123f;font-weight:700}
+pre.song .ch{display:inline-block;white-space:nowrap;overflow:visible;vertical-align:baseline}
+pre.song .lab{font-weight:700;color:#4f0f23}
+.f-mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+.f-calibri{font-family:Calibri,Carlito,sans-serif}
+.f-arial{font-family:Arial,Arimo,Helvetica,sans-serif}
+.f-times{font-family:"Times New Roman",Tinos,Times,serif}
+.f-courier{font-family:"Courier New",Cousine,Courier,monospace}
+.dock{background:var(--page);border-top:1px solid var(--line);padding:8px max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.drow{max-width:760px;margin:0 auto;display:grid;grid-template-columns:52px minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr) 52px;gap:8px;align-items:stretch}
+.big{min-height:58px;border-radius:14px;border:0;background:var(--cloth);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 var(--cloth2)}
+.big:active{transform:translateY(2px);box-shadow:0 1px 0 var(--cloth2)}
+.big svg{width:26px;height:26px}
+.nav{min-height:58px;border-radius:14px;border:1px solid var(--line);background:var(--btn);display:flex;align-items:center;justify-content:center}
+.nav svg{width:24px;height:24px}.nav:disabled{opacity:.3}
+.key{border:1px solid var(--line);border-radius:14px;background:var(--btn);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px}
+.key b{font-size:24px;line-height:1.05;color:var(--on)}
+.key span{font-size:12px;color:var(--mute);white-space:nowrap}
+.drow2{max-width:760px;margin:8px auto 0;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.drow2 .btn{min-height:40px;font-size:14px;padding:0 12px}
+.strip{display:flex;gap:6px;overflow-x:auto;padding:8px max(10px,env(safe-area-inset-left));background:var(--page);border-top:1px solid var(--line);scrollbar-width:none}
+.strip button{flex:none;min-height:40px;max-width:200px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--btn);font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip button[aria-current=true]{background:var(--cloth);color:#fff;border-color:var(--cloth)}
+#vPlay{z-index:12}
+.view.bare .vtop{display:none}
+.view.bare .exitbare{display:flex}
+.exitbare{display:none;position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:12px;z-index:2;width:44px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.45);color:#fff;align-items:center;justify-content:center}
+/* editor */
+.form{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.form label{display:grid;gap:4px;font-weight:600;font-size:14px}
+.form input,.form select{min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--page);font-size:16px;font-weight:400}
+.row2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px}
+textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#111;font-size:16px;line-height:1.4;white-space:pre;overflow:auto;tab-size:8;resize:vertical}
+.ptitle{font-weight:700;margin:6px 0 -4px}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(20,8,12,.55);display:flex;align-items:center;justify-content:center;z-index:30;padding:16px}
+.box{background:var(--page);border-radius:16px;width:min(520px,100%);max-height:90vh;overflow:auto;padding:18px;display:grid;gap:12px}
+.box h3{margin:0;font-size:20px}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.keys button{min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--btn);font-size:19px;font-weight:700}
+.keys button.cur{background:var(--cloth);color:#fff;border-color:var(--cloth)}
+.keys button.orig{box-shadow:inset 0 0 0 2px var(--chord)}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:140px;transform:translateX(-50%);background:var(--ink);color:var(--page);padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:40;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+.banner{background:var(--sel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:12px}
+@media(max-width:600px){.brand span{display:none}.row2{grid-template-columns:1fr 1fr}.row2 label:first-child{grid-column:1/-1}.drow{grid-template-columns:44px minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr) 44px;gap:6px}}
+@media (prefers-reduced-motion:no-preference){.sheet.flash pre .ch{animation:fl .35s ease-out}@keyframes fl{from{background:#fde3ea}to{background:transparent}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 25V8l14-3v17" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="8" cy="25" rx="4" ry="3" fill="#fff"/><ellipse cx="22" cy="22" rx="4" ry="3" fill="#fff"/></svg><span>Half Step</span></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabSongs" aria-selected="true">Songs</button>
+    <button role="tab" id="tabPerform" aria-selected="false">Perform</button>
+  </div>
+  <button class="icon" id="acctBtn" aria-label="Account" hidden style="color:#fff"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+</header>
+
+<main>
+  <div id="banner" class="banner" hidden></div>
+  <section id="pSongs">
+    <h1>Songs</h1>
+    <div class="bar">
+      <input class="search" id="q" type="search" placeholder="Search titles and lyrics" aria-label="Search songs">
+      <button class="btn" id="selBtn" type="button">Select</button>
+      <button class="btn go" id="newBtn" type="button" hidden>+ New song</button>
+    </div>
+    <p class="note" id="count"></p>
+    <ul class="list" id="songList"></ul>
+    <p class="note" style="margin-top:14px">Need to transpose a PDF or Word file as it is? Use the <a href="viewer/">file viewer</a>.</p>
+  </section>
+
+  <section id="pPerform" hidden>
+    <h1>Perform</h1>
+    <div class="bar"><button class="btn go" id="newSet" type="button" hidden>+ New setlist</button></div>
+    <ul class="list" id="setList"></ul>
+  </section>
+</main>
+
+<div class="selbar" id="selbar" hidden>
+  <b id="selCount">0 selected</b>
+  <button class="btn go" id="selKey" type="button">Set key</button>
+  <button class="btn" id="selAdd" type="button">Add to setlist</button>
+  <button class="btn danger" id="selDel" type="button">Delete</button>
+  <button class="btn" id="selDone" type="button">Done</button>
+</div>
+
+<!-- song editor -->
+<div class="view" id="vEdit" hidden>
+  <div class="vtop"><button class="icon" id="edBack" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="vtitle" id="edH">New song</div><button class="btn go" id="edSave" type="button">Save</button></div>
+  <div class="vbody">
+    <div class="form" style="max-width:1000px;margin:0 auto">
+      <div class="row2">
+        <label>Title<input id="edTitle" type="text" autocomplete="off" placeholder="Song title"></label>
+        <label>Original key<select id="edKey"></select></label>
+        <label>Font<select id="edFont">
+          <option value="calibri">Calibri (Word default)</option>
+          <option value="arial">Arial</option>
+          <option value="times">Times New Roman</option>
+          <option value="courier">Courier New</option>
+          <option value="mono">Monospace</option>
+        </select></label>
+      </div>
+      <label>Paste the song<textarea id="edText" class="paste f-calibri" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="Paste here, chords on their own line above the lyrics."></textarea></label>
+      <p class="note" style="margin:0">Spaces are saved exactly as pasted. Pick the font the song was written in, so the chords land on the same letters as in Word.</p>
+      <div class="ptitle">Preview</div>
+      <div class="sheet"><pre class="song" id="edPrev"></pre></div>
+      <div class="acts"><button class="btn danger" id="edDel" type="button" hidden>Delete song</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- song / perform player -->
+<div class="view" id="vPlay" hidden>
+  <button class="exitbare" id="exitBare" aria-label="Exit full screen"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+  <div class="vtop">
+    <button class="icon" id="plBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="vtitle" id="plH"></div>
+    <button class="icon" id="plEdit" aria-label="Edit song" hidden><svg viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+    <button class="icon" id="plFull" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+  <div class="vbody" id="plBody"><div class="sheet" id="plSheet"><h2 id="plTitle"></h2><p class="sk" id="plSub"></p><pre class="song" id="plSong"></pre></div></div>
+  <div class="strip" id="plStrip" hidden></div>
+  <div class="dock">
+    <div class="drow">
+      <button class="nav" id="plPrev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="big" id="plDown" aria-label="Half step down"><svg viewBox="0 0 24 24"><path d="M12 5v14m0 0-6-6m6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="key" id="plKey" aria-label="Choose key"><b id="plKeyName">G</b><span id="plKeyOff">Original key</span></button>
+      <button class="big" id="plUp" aria-label="Half step up"><svg viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="nav" id="plNext" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div class="drow2">
+      <button class="btn" id="plSmaller" aria-label="Smaller text">A−</button>
+      <button class="btn" id="plFit">Fit</button>
+      <button class="btn" id="plBigger" aria-label="Bigger text">A+</button>
+      <button class="btn go" id="plSaveKey" hidden>Save this key</button>
+    </div>
+  </div>
+</div>
+
+<!-- setlist editor -->
+<div class="view" id="vSet" hidden>
+  <div class="vtop"><button class="icon" id="setBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="vtitle" id="setH">Setlist</div><button class="btn go" id="setPlay" type="button">▶ Play</button></div>
+  <div class="vbody"><div style="max-width:900px;margin:0 auto">
+    <div class="form" id="setNameRow"><label>Setlist name<input id="setName" type="text" autocomplete="off" placeholder="Sunday service"></label>
+      <label id="setSharedRow" hidden style="display:flex;align-items:center;gap:10px;font-weight:600"><input id="setShared" type="checkbox" style="width:22px;height:22px;min-height:0;accent-color:var(--cloth)"> Share with the team</label></div>
+    <div class="bar" style="margin-top:12px"><b style="margin-right:auto" id="setCount"></b><button class="btn" id="setSel" type="button">Select</button><button class="btn" id="setAdd" type="button">+ Add songs</button></div>
+    <ul class="list" id="setItems"></ul>
+    <div class="selbar" id="setSelbar" hidden><b id="setSelCount">0 selected</b><button class="btn go" id="setSelKey" type="button">Set key</button><button class="btn danger" id="setSelRemove" type="button">Remove</button><button class="btn" id="setSelDone" type="button">Done</button></div>
+    <div class="acts" style="margin-top:16px"><button class="btn danger" id="setDel" type="button">Delete setlist</button></div>
+  </div></div>
+</div>
+
+<div class="view" id="vLogin" hidden style="z-index:20;align-items:center;justify-content:center;padding:20px;background:var(--cloth)">
+  <div class="box" style="width:min(420px,100%)">
+    <div class="brand" style="color:var(--cloth)"><svg viewBox="0 0 32 32" aria-hidden="true" style="width:28px;height:28px"><path d="M11 25V8l14-3v17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="8" cy="25" rx="4" ry="3" fill="currentColor"/><ellipse cx="22" cy="22" rx="4" ry="3" fill="currentColor"/></svg>Half Step</div>
+    <h3 id="loginH">Sign in</h3>
+    <p class="note" id="loginHelp"></p>
+    <form class="form" id="loginForm" autocomplete="on">
+      <label id="loginNameRow" hidden>Your name<input id="loginName" type="text" autocomplete="name"></label>
+      <label>Email<input id="loginEmail" type="email" autocomplete="username" required></label>
+      <label>Password<input id="loginPw" type="password" autocomplete="current-password" required minlength="6"></label>
+      <p class="note" id="loginErr" role="alert" style="margin:0;white-space:pre-wrap"></p>
+      <div class="acts"><button type="button" class="btn" id="loginForgot">Forgot password?</button><button type="submit" class="btn go" id="loginGo">Sign in</button></div>
+    </form>
+    <div id="loginNoAccess" hidden class="acts"><button class="btn" id="loginOut" type="button">Sign out</button></div>
+  </div>
+</div>
+<div id="modalHost"></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="config.js"></script>
+<script src="chords.js"></script>
+<script src="lib.js"></script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

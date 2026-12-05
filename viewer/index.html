@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Half Step">
+<meta name="theme-color" content="#6b1530">
+<title>Half Step chords</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, practical, a tool for the music stand on Sunday morning.
+   IDEA: a hymnal page on a stand, with a pedal-like dock of big half-step keys.
+   PICTURE: the song sheet itself, chords in hymnal red over black lyrics.
+   COLOUR and TYPE: hymnal-cloth burgundy bar, white page, red chords; Inter Tight UI, JetBrains Mono sheet.
+   LAYOUT: slim top bar, sheet fills the screen, sticky bottom dock with down / key / up. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f0ee,#120d0e);--page:light-dark(#ffffff,#1c1517);--ink:light-dark(#1b1416,#efe7e8);
+  --mute:light-dark(#6d6265,#a99da0);--line:light-dark(#e3dcdd,#33282b);--cloth:#6b1530;--cloth2:#4f0f23;
+  --chord:light-dark(#b0123f,#ff7d9b);--btn:light-dark(#f6eff1,#2a1f22);--on:light-dark(#6b1530,#ff9fb5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,label.btn{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,label.btn:focus-within,select:focus-visible,textarea:focus-visible{outline:3px solid var(--chord);outline-offset:2px}
+header{background:var(--cloth);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+.brand{font-weight:700;font-size:20px;letter-spacing:-.01em;margin-right:auto;display:flex;align-items:center;gap:8px}
+.brand svg{width:26px;height:26px}
+.hb{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:15px}
+.hb.primary{background:#fff;color:var(--cloth);border-color:#fff;font-weight:700}
+.hb input{position:absolute;width:1px;height:1px;opacity:0}
+main{max-width:1000px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-left)) 190px}
+.top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:4px 4px 10px}
+h1{font-size:clamp(22px,5vw,34px);line-height:1.05;margin:0;text-wrap:balance;letter-spacing:-.015em;margin-right:auto}
+.meta{color:var(--mute);font-size:14px}
+.sample{font-size:13px;color:var(--mute);margin:-4px 4px 12px}
+.pager{position:sticky;top:calc(env(safe-area-inset-top) + 64px);z-index:4;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;padding:6px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--page) 94%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.pager[hidden]{display:none}
+.pgb{width:52px;height:44px;border-radius:10px;border:0;background:var(--cloth);color:#fff;display:flex;align-items:center;justify-content:center}
+.pgb:disabled{opacity:.3}
+.pgb svg{width:24px;height:24px}
+.pgl{font-weight:500;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.pgl input{width:4.2em;font:inherit;font-size:16px;text-align:center;padding:6px 4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#stage{position:relative;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;min-height:200px}
+.pagebox{width:100%}
+canvas.paper{display:block;margin:0 auto;background:#fff;box-shadow:0 1px 0 var(--line),0 14px 34px -20px rgba(40,5,15,.45);border-radius:2px}
+.docx-wrap{margin:0 auto;overflow:hidden;box-shadow:0 1px 0 var(--line),0 14px 34px -20px rgba(40,5,15,.45);border-radius:2px;background:#fff}
+.docx-page{background:#fff;color:#000;font-family:Calibri,Carlito,Arial,sans-serif;font-size:11pt;line-height:1.17;box-sizing:border-box;text-align:left}
+.docx-page .dp{min-height:1em}
+.textsong{background:var(--page);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,4vw,36px);margin:0;font:16px/1.45 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow-x:auto}
+.textsong .c{color:var(--chord);font-weight:700}
+.pagebox.flash{animation:fl .4s ease-out}
+@keyframes fl{from{filter:brightness(.92)}to{filter:none}}
+@media (prefers-reduced-motion:reduce){.pagebox.flash{animation:none}}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:6;background:color-mix(in srgb,var(--page) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:10px max(12px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.row{max-width:760px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr);gap:10px;align-items:stretch}
+.big{min-height:64px;border-radius:16px;border:0;background:var(--cloth);color:#fff;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 3px 0 var(--cloth2)}
+.big:active{transform:translateY(2px);box-shadow:0 1px 0 var(--cloth2)}
+.big svg{width:26px;height:26px;flex:none}
+.key{border:1px solid var(--line);border-radius:16px;background:var(--btn);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;min-height:64px}
+.key b{font-size:26px;line-height:1.05;color:var(--on)}
+.key span{font-size:13px;color:var(--mute);white-space:nowrap}
+.row2{max-width:760px;margin:10px auto 0;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.sm{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--btn);font-size:15px;font-weight:500}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--btn)}
+.seg button{min-height:44px;min-width:42px;padding:0 9px;border:0;background:transparent;font-size:15px;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--cloth);color:#fff}
+.modal{position:fixed;inset:0;background:rgba(20,8,12,.55);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.modal.open{display:flex}
+.box{background:var(--page);color:var(--ink);border-radius:16px;width:min(760px,100%);max-height:92vh;display:flex;flex-direction:column;padding:18px;gap:12px}
+.box h2{margin:0;font-size:22px}
+.box p{margin:0;color:var(--mute);font-size:14px}
+.box input[type=text]{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.box textarea{flex:1;min-height:45vh;font:15px/1.45 "JetBrains Mono",ui-monospace,monospace;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);white-space:pre;overflow:auto;resize:vertical}
+.acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.acts .go{background:var(--cloth);color:#fff;border-color:var(--cloth)}
+.prog{width:min(420px,100%);background:var(--page);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--chord);transition:width .2s}
+.toast{position:fixed;left:50%;bottom:180px;transform:translateX(-50%);background:var(--ink);color:var(--page);padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+.drop{outline:3px dashed var(--chord);outline-offset:-10px}
+@media(max-width:600px){.hb{padding:0 12px;font-size:14px}.hb .lbl{display:none}.big .lbl{display:none}.brand{font-size:18px}main{padding-left:6px;padding-right:6px}.textsong{border-radius:10px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 25V8l14-3v17" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="8" cy="25" rx="4" ry="3" fill="#fff"/><ellipse cx="22" cy="22" rx="4" ry="3" fill="#fff"/></svg>Half Step</div>
+  <label class="hb primary btn"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0-12 5 5m-5-5-5 5M4 17v3h16v-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Open song<input id="file" type="file" multiple accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"></label>
+  <button class="hb" id="pasteBtn" type="button" aria-label="Paste text"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="lbl">Paste</span></button>
+  <button class="hb" id="editBtn" type="button" aria-label="Edit song"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 1-5L16 4l4 4L9 19z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="lbl">Edit</span></button>
+</header>
+
+<main id="main">
+  <div class="top"><h1 id="title">Amazing Grace</h1><div class="meta" id="meta"></div></div>
+  <p class="sample" id="sampleNote">Sample song. Tap Open song to load your own PDF, Word file or photos.</p>
+  <nav class="pager" id="pager" hidden aria-label="Pages">
+    <button type="button" class="pgb" id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <label class="pgl">Page <input id="pgNum" type="number" inputmode="numeric" min="1" value="1" aria-label="Page number"> of <span id="pgTotal">1</span></label>
+    <button type="button" class="pgb" id="next" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </nav>
+  <div id="stage"></div>
+</main>
+
+<div class="dock" role="toolbar" aria-label="Transpose">
+  <div class="row">
+    <button class="big" id="down" type="button" aria-label="Half step down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m0 0-6-6m6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">Half step</span></button>
+    <button class="key" id="reset" type="button" aria-label="Back to original key"><b id="keyName">G</b><span id="keyOff">Original key</span></button>
+    <button class="big" id="up" type="button" aria-label="Half step up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">Half step</span></button>
+  </div>
+  <div class="row2">
+    <div class="seg" role="group" aria-label="Spelling">
+      <button type="button" data-pref="auto" aria-pressed="true" title="Sharps going up, flats going down">Auto</button>
+      <button type="button" data-pref="sharp" aria-pressed="false" title="Always sharps">♯</button>
+      <button type="button" data-pref="flat" aria-pressed="false" title="Always flats">♭</button>
+    </div>
+    <div class="seg" role="group" aria-label="Text size">
+      <button type="button" id="smaller" aria-label="Smaller text">A−</button>
+      <button type="button" id="fit" aria-label="Fit to screen width">Fit</button>
+      <button type="button" id="bigger" aria-label="Bigger text">A+</button>
+    </div>
+    <button class="sm" id="copy" type="button">Copy</button>
+  </div>
+</div>
+
+<div class="modal" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editH">
+  <div class="box">
+    <h2 id="editH">Edit song</h2>
+    <p id="editHelp">Fix anything the reader got wrong. Put chords on their own line, above the lyric, with spaces to line them up.</p>
+    <input type="text" id="editTitle" placeholder="Song title" aria-label="Song title">
+    <textarea id="editText" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Song text"></textarea>
+    <div class="acts"><button class="sm" id="editCancel" type="button">Cancel</button><button class="sm go" id="editSave" type="button">Save</button></div>
+  </div>
+</div>
+
+<div class="modal" id="progModal" role="dialog" aria-modal="true" aria-label="Opening file">
+  <div class="prog"><b id="progText">Opening…</b><div class="bar"><i id="progBar"></i></div><span class="meta">Everything stays on this device.</span></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="chords.js"></script>
+<script src="vendor/pdf.min.js" defer></script>
+<script src="vendor/jszip.min.js" defer></script>
+<script src="vendor/tesseract.min.js" defer></script>
+<script src="docs.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
