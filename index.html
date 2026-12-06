@@ -102,7 +102,8 @@ pre.song .lab{font-weight:700;color:#4f0f23}
 .view.bare .vtop,.view.bare #plBottom{display:none}
 .view.bare.ctl .vtop{display:flex;position:absolute;top:0;left:0;right:0;z-index:3;box-shadow:0 4px 18px rgba(0,0,0,.25)}
 .view.bare.ctl #plBottom{display:block;position:absolute;bottom:0;left:0;right:0;z-index:3;box-shadow:0 -4px 18px rgba(0,0,0,.18)}
-.view.bare .vbody{padding:calc(env(safe-area-inset-top) + 4px) max(4px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 4px) max(4px,env(safe-area-inset-left));cursor:pointer}
+.view.bare .vbody{padding:calc(env(safe-area-inset-top) + 40px) max(24px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 4px) max(48px,env(safe-area-inset-left));cursor:pointer}
+@media (max-width:700px){.view.bare .vbody{padding-top:calc(env(safe-area-inset-top) + 18px);padding-left:max(16px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}}
 .view.bare .sheet{max-width:none;border-radius:0;box-shadow:none;padding:6px 8px}
 .view.bare .sheet h2{font-size:20px}.view.bare .sheet .sk{margin-bottom:8px}
 .view.bare #plFull .on{display:none}.view:not(.bare) #plFull .off{display:none}
