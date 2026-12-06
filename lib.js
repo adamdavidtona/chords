@@ -583,7 +583,7 @@
   const se = { id: null, selecting: false, sel: new Set() };
   function openSetEditor(id) { se.id = id; se.selecting = false; se.sel.clear(); $('vSet').hidden = false; renderSetEditor(); }
   function renderSetEditor() {
-    if ($('vSet').hidden) return;
+    if ($('vSet').hidden || se.dragging) return;
     const st = S.set(se.id);
     if (!st) { $('vSet').hidden = true; return; }
     $('setH').textContent = st.name || 'Setlist';
@@ -603,7 +603,13 @@
     if (!st.items.length) { const li = el('li'); li.style.justifyContent = 'center'; li.appendChild(el('div', 'empty', 'No songs yet. Tap + Add songs.')); ul.appendChild(li); return; }
     st.items.forEach((it, i) => {
       const s = S.song(it.id);
-      const li = el('li');
+      const li = el('li'); li.dataset.i = i;
+      if (canE) {
+        const h = el('button', 'icon grip'); h.type = 'button'; h.setAttribute('aria-label', 'Drag to reorder ' + (s ? s.title : 'song'));
+        h.innerHTML = '<svg viewBox="0 0 24 24"><g fill="currentColor"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></g></svg>';
+        h.onpointerdown = (e) => dragItem(e, h, li, st);
+        li.appendChild(h);
+      }
       if (se.selecting) {
         const cb = el('input'); cb.type = 'checkbox'; cb.checked = se.sel.has(i); cb.setAttribute('aria-label', 'Select ' + (s ? s.title : 'song'));
         cb.onchange = () => { cb.checked ? se.sel.add(i) : se.sel.delete(i); renderSetEditor(); };
@@ -636,6 +642,39 @@
       }
       ul.appendChild(li);
     });
+  }
+  // drag a setlist row by its grip to a new place (mouse, pen or finger)
+  function dragItem(e, h, li, st) {
+    if (e.button > 0) return;
+    e.preventDefault();
+    const ul = li.parentNode, box = $('vSet').querySelector('.vbody');
+    try { h.setPointerCapture(e.pointerId); } catch (x) { }
+    const grab = e.clientY - li.getBoundingClientRect().top;
+    let y = e.clientY, timer = 0;
+    li.classList.add('dragging'); se.dragging = true;
+    const place = () => {
+      li.style.transform = '';
+      let prev = li.previousElementSibling, next = li.nextElementSibling;
+      while (prev && y < prev.getBoundingClientRect().top + prev.offsetHeight / 2) { ul.insertBefore(prev, li.nextElementSibling); prev = li.previousElementSibling; }
+      while (next && y > next.getBoundingClientRect().top + next.offsetHeight / 2) { ul.insertBefore(next, li); next = li.nextElementSibling; }
+      li.style.transform = 'translateY(' + (y - grab - li.getBoundingClientRect().top) + 'px)';
+    };
+    const scroll = () => {
+      const r = box.getBoundingClientRect(); const edge = 70;
+      const d = y < r.top + edge ? -(r.top + edge - y) : y > r.bottom - edge ? y - (r.bottom - edge) : 0;
+      if (d) { box.scrollTop += Math.max(-18, Math.min(18, d / 3)); place(); }
+      timer = requestAnimationFrame(scroll);
+    };
+    timer = requestAnimationFrame(scroll);
+    const move = (ev) => { y = ev.clientY; place(); };
+    const up = () => {
+      cancelAnimationFrame(timer);
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      li.classList.remove('dragging'); li.style.transform = ''; se.dragging = false;
+      const order = [...ul.children].map((x) => +x.dataset.i);
+      if (order.some((v, k) => v !== k)) { se.sel.clear(); saveItems(st, order.map((k) => st.items[k])); } else renderSetEditor();
+    };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   }
   async function saveItems(st, items) { await S.write('setlists', st.id, setData(Object.assign({}, st, { items }))); }
   $('setBack').onclick = () => { $('vSet').hidden = true; };

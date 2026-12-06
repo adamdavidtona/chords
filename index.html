@@ -49,6 +49,9 @@ h1{font-size:clamp(24px,5vw,34px);line-height:1.05;margin:4px 0 12px;letter-spac
 .list li{display:flex;align-items:center;gap:10px;padding:0 8px 0 14px;min-height:60px;border-top:1px solid var(--line)}
 .list li:first-child{border-top:0}
 .list li.on{background:var(--sel)}
+.list li .grip{width:34px;margin-left:-8px;cursor:grab;touch-action:none}
+.list li.dragging{position:relative;z-index:2;background:var(--page);box-shadow:0 6px 20px rgba(0,0,0,.35);border-radius:12px}
+.list li.dragging .grip{cursor:grabbing}
 .list .main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:8px 0;text-align:left;border:0;background:transparent;min-height:58px}
 .list .t{font-weight:600;font-size:17px;line-height:1.25}
 .list .s{font-size:13px;color:var(--mute)}
