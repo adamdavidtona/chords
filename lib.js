@@ -231,10 +231,10 @@
     chs.forEach((c, k) => { c.style.width = (ws[k] / fs) + 'em'; if (n) c.textContent = CT.transposeToken(c.dataset.o, n, spell); });
     return chs;
   }
-  function fitSong(pre, zoom) {
+  function fitSong(pre, zoom, max) {
     pre.style.fontSize = '20px';
     const cw = pre.clientWidth, sw = pre.scrollWidth;
-    let fs = sw > cw ? 20 * cw / sw : Math.min(22, 20 * cw / sw);
+    let fs = sw > cw ? 20 * cw / sw : Math.min(max || 22, 20 * cw / sw);
     fs = Math.max(10, Math.min(40, fs * (zoom || 1)));
     pre.style.fontSize = fs.toFixed(2) + 'px';
   }
@@ -415,7 +415,7 @@
     showSong(true);
   }
   function closePlayer() {
-    player.open = false; $('vPlay').hidden = true;
+    player.open = false; $('vPlay').hidden = true; $('vPlay').classList.remove('bare', 'ctl');
     if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => { });
   }
   function curSong() { const e = player.list[player.idx]; return e ? S.song(e.id) : null; }
@@ -436,7 +436,7 @@
     $('plSub').textContent = 'Original key ' + s.origKey + (n ? ' · now in ' + keyName(player.to, b.o.minor, player.spell, b.o.sol) : '');
     const pre = $('plSong');
     renderSong(pre, s.text, n, player.spell, s.font);
-    fitSong(pre, player.zoom);
+    fitSong(pre, player.zoom, $('vPlay').classList.contains('bare') ? 34 : 22);
     if (reset) $('plBody').scrollTop = 0;
     if (flash) { const sh = $('plSheet'); sh.classList.remove('flash'); void sh.offsetWidth; sh.classList.add('flash'); }
     $('plKeyName').textContent = keyName(player.to, b.o.minor, player.spell, b.o.sol);
@@ -498,13 +498,20 @@
   $('plSmaller').onclick = () => setZoom(Math.max(0.5, +(player.zoom / 1.15).toFixed(2)));
   $('plBigger').onclick = () => setZoom(Math.min(3, +(player.zoom * 1.15).toFixed(2)));
   $('plFit').onclick = () => setZoom(1);
-  $('plFull').onclick = () => {
-    $('vPlay').classList.add('bare');
+  // Full screen: only the song shows. One tap shows the controls, another tap hides them.
+  function setBare(on) {
+    const v = $('vPlay');
+    v.classList.toggle('bare', on); v.classList.remove('ctl');
+    $('plFull').setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
     const de = document.documentElement;
-    if (de.requestFullscreen) de.requestFullscreen().catch(() => { });
-  };
-  $('exitBare').onclick = () => { $('vPlay').classList.remove('bare'); if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => { }); };
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) $('vPlay').classList.remove('bare'); });
+    if (on && de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen().catch(() => { });
+    if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => { });
+    if (on) toast('Tap the song to show or hide the controls.');
+    if (player.open) showSong(false);
+  }
+  $('plFull').onclick = () => setBare(!$('vPlay').classList.contains('bare'));
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && $('vPlay').classList.contains('bare')) setBare(false); });
+  $('plBody').addEventListener('click', () => { if ($('vPlay').classList.contains('bare')) $('vPlay').classList.toggle('ctl'); });
   let tx = null, ty = 0;
   $('plBody').addEventListener('touchstart', (e) => { if (e.touches.length === 1) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; } else tx = null; }, { passive: true });
   $('plBody').addEventListener('touchend', (e) => {
@@ -520,7 +527,7 @@
     else if (e.key === 'ArrowDown') { e.preventDefault(); step(-1); }
     else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); go(1); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
-    else if (e.key === 'Escape' && !$('vPlay').classList.contains('bare')) closePlayer();
+    else if (e.key === 'Escape') { if ($('vPlay').classList.contains('bare')) setBare(false); else closePlayer(); }
   });
   let rsT; window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { if (player.open) showSong(false); if (!$('vEdit').hidden) edPreview(); }, 150); });
 
