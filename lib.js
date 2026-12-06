@@ -399,6 +399,20 @@
   };
   $('newBtn').onclick = () => openEditor(null);
 
+  /* ---------- backup: download every song (and setlist) as one file; Import can read it back ---------- */
+  $('bakBtn').onclick = () => {
+    const songs = S.songs.slice().sort((a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' }))
+      .map((s) => ({ title: s.title || '', origKey: s.origKey || '', key: s.key || '', spell: s.spell || '', font: s.font || '', text: s.text || '' }));
+    const byId = new Map(S.songs.map((s) => [s.id, s.title]));
+    const setlists = S.allSets().map((st) => ({ name: st.name || '', shared: !!st.shared, owner: st.ownerName || '', songs: (st.items || []).map((i) => ({ title: byId.get(i.id) || '(deleted song)', key: i.key || '' })) }));
+    const data = { app: 'Half Step', exportedAt: new Date().toISOString(), count: songs.length, songs, setlists };
+    const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'songs-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('Backup of ' + songs.length + ' songs downloaded.');
+  };
+
   /* ---------- import many songs from a file (admin) ---------- */
   $('impBtn').onclick = () => { $('impFile').value = ''; $('impFile').click(); };
   $('impFile').onchange = async () => {
@@ -407,7 +421,7 @@
     try { rows = JSON.parse(await f.text()); if (!Array.isArray(rows)) rows = rows.songs; } catch (e) { rows = null; }
     if (!Array.isArray(rows)) { toast('That file isn\'t a song import file.'); return; }
     rows = rows.filter((r) => r && typeof r.title === 'string' && typeof r.text === 'string' && r.title.trim() && r.text.trim())
-      .map((r) => ({ title: r.title.trim(), origKey: parseKey(r.origKey || '') ? r.origKey.trim() : 'C', text: r.text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' '), font: r.font || 'arial', key: '', spell: '' }));
+      .map((r) => ({ title: r.title.trim(), origKey: parseKey(r.origKey || '') ? r.origKey.trim() : 'C', text: r.text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' '), font: r.font || 'arial', key: r.key || '', spell: r.spell || '' }));
     if (!rows.length) { toast('No songs found in that file.'); return; }
     const have = new Set(S.songs.map((s) => (s.title || '').trim().toLowerCase()));
     const fresh = rows.filter((r) => !have.has(r.title.toLowerCase()));
@@ -590,7 +604,7 @@
     if (document.activeElement !== $('setName')) $('setName').value = st.name || '';
     const canE = S.canEditSet(st);
     $('setName').disabled = !canE;
-    $('setSharedRow').hidden = !(S.mode === 'fb' && S.admin && canE);
+    $('setSharedRow').hidden = !(S.mode === 'fb' && canE);
     $('setShared').checked = !!st.shared;
     $('setCount').textContent = st.items.length + ' song' + (st.items.length === 1 ? '' : 's');
     $('setPlay').disabled = !st.items.length;
@@ -859,7 +873,7 @@
   $('tabSongs').onclick = () => tab('songs');
   $('tabPerform').onclick = () => tab('perform');
   function applyAdmin() {
-    $('newBtn').hidden = !S.admin; $('impBtn').hidden = !S.admin; $('newSet').hidden = S.mode === 'fb' && !S.profile; $('selBtn').hidden = S.mode === 'fb' && !S.profile;
+    $('newBtn').hidden = !S.admin; $('impBtn').hidden = !S.admin; $('bakBtn').hidden = !S.admin; $('newSet').hidden = S.mode === 'fb' && !S.profile; $('selBtn').hidden = S.mode === 'fb' && !S.profile;
     $('acctBtn').hidden = S.mode !== 'fb' || !S.uid;
     $('selKey').hidden = !S.admin; $('selDel').hidden = !S.admin;
     if (player.open) showSong(false);

@@ -32,15 +32,14 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Setlists: shared ones are made by admins for everyone; members keep their own private ones.
+    // Setlists: anyone on the team can make one and share it with everyone or keep it private.
+    // Only the person who made it (or an admin, for shared ones) can change it.
     match /setlists/{id} {
       allow read: if isMember() && (resource.data.shared == true || resource.data.owner == request.auth.uid);
-      allow create: if isMember() && request.resource.data.owner == request.auth.uid
-        && (request.resource.data.shared != true || isAdmin());
+      allow create: if isMember() && request.resource.data.owner == request.auth.uid;
       allow update: if isMember()
         && (resource.data.owner == request.auth.uid || (isAdmin() && resource.data.shared == true))
-        && request.resource.data.owner == resource.data.owner
-        && (request.resource.data.shared != true || isAdmin());
+        && request.resource.data.owner == resource.data.owner;
       allow delete: if isMember() && (resource.data.owner == request.auth.uid || (isAdmin() && resource.data.shared == true));
     }
   }
