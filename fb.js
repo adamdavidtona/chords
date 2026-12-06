@@ -76,4 +76,16 @@ export async function write(col, id, data) {
   await F.setDoc(ref, data);
   return ref.id;
 }
+// Add many documents at once (used by the admin song import). onStep(doneSoFar) after each batch.
+export async function writeMany(col, rows, onStep) {
+  let done = 0;
+  for (let i = 0; i < rows.length; i += 200) {
+    const batch = F.writeBatch(db);
+    rows.slice(i, i + 200).forEach((r) => batch.set(F.doc(F.collection(db, col)), r));
+    await batch.commit();
+    done += Math.min(200, rows.length - i);
+    if (onStep) onStep(done);
+  }
+  return done;
+}
 export const remove = (col, id) => F.deleteDoc(F.doc(db, col, id));

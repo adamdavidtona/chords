@@ -399,6 +399,32 @@
   };
   $('newBtn').onclick = () => openEditor(null);
 
+  /* ---------- import many songs from a file (admin) ---------- */
+  $('impBtn').onclick = () => { $('impFile').value = ''; $('impFile').click(); };
+  $('impFile').onchange = async () => {
+    const f = $('impFile').files[0]; if (!f) return;
+    let rows;
+    try { rows = JSON.parse(await f.text()); if (!Array.isArray(rows)) rows = rows.songs; } catch (e) { rows = null; }
+    if (!Array.isArray(rows)) { toast('That file isn\'t a song import file.'); return; }
+    rows = rows.filter((r) => r && typeof r.title === 'string' && typeof r.text === 'string' && r.title.trim() && r.text.trim())
+      .map((r) => ({ title: r.title.trim(), origKey: parseKey(r.origKey || '') ? r.origKey.trim() : 'C', text: r.text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' '), font: r.font || 'arial', key: '', spell: '' }));
+    if (!rows.length) { toast('No songs found in that file.'); return; }
+    const have = new Set(S.songs.map((s) => (s.title || '').trim().toLowerCase()));
+    const fresh = rows.filter((r) => !have.has(r.title.toLowerCase()));
+    const skip = rows.length - fresh.length;
+    if (!fresh.length) { toast('All ' + rows.length + ' songs are already in the library.'); return; }
+    const msg = (skip ? skip + ' song' + (skip === 1 ? ' has' : 's have') + ' a title that is already in the library and will be skipped. ' : '') + 'You can edit or delete any song afterwards.';
+    if (!(await confirmBox('Import ' + fresh.length + ' song' + (fresh.length === 1 ? '' : 's') + '?', msg, 'Import'))) return;
+    $('impBtn').disabled = true;
+    try {
+      const now = new Date().toISOString();
+      if (S.mode === 'fb') await S.fb.writeMany('songs', fresh.map((r) => Object.assign({ updatedAt: now }, r)), (n) => toast('Importing… ' + n + ' of ' + fresh.length));
+      else for (let i = 0; i < fresh.length; i++) { await S.write('songs', null, fresh[i]); if (i % 20 === 19) toast('Importing… ' + (i + 1) + ' of ' + fresh.length); }
+      toast('Imported ' + fresh.length + ' song' + (fresh.length === 1 ? '' : 's') + '.');
+    } catch (e) { toast('The import stopped: ' + (e && e.message ? e.message : e)); }
+    finally { $('impBtn').disabled = false; }
+  };
+
   /* ---------- player (one song, or a setlist) ---------- */
   const player = { open: false, list: [], idx: 0, ctx: null, to: 0, spell: 'sharp', zoom: parseFloat(localStorage.getItem('hs.zoom') || '1') || 1 };
   function baseKey(entry, song) {
@@ -794,7 +820,7 @@
   $('tabSongs').onclick = () => tab('songs');
   $('tabPerform').onclick = () => tab('perform');
   function applyAdmin() {
-    $('newBtn').hidden = !S.admin; $('newSet').hidden = S.mode === 'fb' && !S.profile; $('selBtn').hidden = S.mode === 'fb' && !S.profile;
+    $('newBtn').hidden = !S.admin; $('impBtn').hidden = !S.admin; $('newSet').hidden = S.mode === 'fb' && !S.profile; $('selBtn').hidden = S.mode === 'fb' && !S.profile;
     $('acctBtn').hidden = S.mode !== 'fb' || !S.uid;
     $('selKey').hidden = !S.admin; $('selDel').hidden = !S.admin;
     if (player.open) showSong(false);
