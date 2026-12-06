@@ -129,6 +129,21 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
 .banner{background:var(--sel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:12px}
 @media(max-width:600px){.brand span{display:none}.row2{grid-template-columns:1fr 1fr}.row2 label:first-child{grid-column:1/-1}.drow{grid-template-columns:44px minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr) 44px;gap:6px}}
 @media (prefers-reduced-motion:no-preference){.sheet.flash pre .ch{animation:fl .35s ease-out}@keyframes fl{from{background:#fde3ea}to{background:transparent}}}
+
+#printArea{display:none}
+@media print{
+  @page{margin:12mm}
+  body.printing>*:not(#printArea){display:none!important}
+  body.printing{background:#fff}
+  body.printing #printArea{display:block}
+  #printArea .pp{break-after:page;page-break-after:always;color:#000}
+  #printArea .pp:last-child{break-after:auto;page-break-after:auto}
+  #printArea h2{font:700 24px/1.2 "Inter Tight",system-ui,sans-serif;margin:0 0 2px}
+  #printArea .pk{font:15px/1.3 "Inter Tight",system-ui,sans-serif;color:#555;margin:0 0 10px}
+  #printArea pre.song{margin:0;padding:0;white-space:pre;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+#printMeasure{position:absolute;left:-10000px;top:0;width:700px;visibility:hidden}
+#printMeasure pre.song{margin:0;padding:0;white-space:pre;display:inline-block}
 </style>
 <script>['gesturestart','gesturechange'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script>
 </head>
@@ -230,7 +245,7 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
 
 <!-- setlist editor -->
 <div class="view" id="vSet" hidden>
-  <div class="vtop"><button class="icon" id="setBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="vtitle" id="setH">Setlist</div><button class="btn go" id="setPlay" type="button">▶ Play</button></div>
+  <div class="vtop"><button class="icon" id="setBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="vtitle" id="setH">Setlist</div><button class="btn" id="setPdf" type="button" style="margin-right:8px">PDF</button><button class="btn go" id="setPlay" type="button">▶ Play</button></div>
   <div class="vbody"><div style="max-width:900px;margin:0 auto">
     <div class="form" id="setNameRow"><label>Setlist name<input id="setName" type="text" autocomplete="off" placeholder="Sunday service"></label>
       <label id="setSharedRow" hidden style="display:flex;align-items:center;gap:10px;font-weight:600"><input id="setShared" type="checkbox" style="width:22px;height:22px;min-height:0;accent-color:var(--cloth)"> Share with the team</label></div>

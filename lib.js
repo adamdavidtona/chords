@@ -693,6 +693,34 @@
   async function saveItems(st, items) { await S.write('setlists', st.id, setData(Object.assign({}, st, { items }))); }
   $('setBack').onclick = () => { $('vSet').hidden = true; };
   $('setPlay').onclick = () => playSet(se.id, 0);
+  // PDF: one song per page, each in its setlist key, through the browser's print / Save as PDF
+  $('setPdf').onclick = () => {
+    const st = S.set(se.id); if (!st || !st.items.length) { toast('Add songs first.'); return; }
+    let area = $('printArea'); if (area) area.remove();
+    area = el('div'); area.id = 'printArea';
+    const meas = el('div'); meas.id = 'printMeasure'; document.body.appendChild(meas);
+    const W = 710, H = 900; // printable area in CSS px (Letter or A4 with 12mm margins)
+    st.items.forEach((it) => {
+      const s = S.song(it.id); if (!s) return;
+      const b = baseKey(it, s); const n = mod(b.idx - b.o.idx);
+      const pg = el('div', 'pp');
+      pg.appendChild(el('h2', null, s.title));
+      pg.appendChild(el('div', 'pk', 'Key ' + keyName(b.idx, b.o.minor, b.spell, b.o.sol) + (n ? ' (original ' + s.origKey + ')' : '')));
+      const pre = el('pre'); meas.appendChild(pre); pre.style.fontSize = '16px';
+      renderSong(pre, s.text, n, b.spell, s.font);
+      const w = pre.scrollWidth, h = pre.scrollHeight;
+      const fs = Math.max(8, Math.min(20, 16 * W / w, 16 * (H - 60) / h));
+      pre.style.fontSize = fs.toFixed(2) + 'px';
+      pg.appendChild(pre); area.appendChild(pg);
+    });
+    meas.remove();
+    document.body.appendChild(area);
+    const prevTitle = document.title; document.title = (st.name || 'Setlist').replace(/[\\/:*?"<>|]/g, '-');
+    document.body.classList.add('printing');
+    const done = () => { document.body.classList.remove('printing'); document.title = prevTitle; window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    setTimeout(() => window.print(), 50);
+  };
   $('setName').addEventListener('change', async () => { const st = S.set(se.id); const name = $('setName').value.trim() || 'Setlist'; if (st && name !== st.name) await S.write('setlists', st.id, setData(Object.assign({}, st, { name }))); });
   $('setShared').addEventListener('change', async () => { const st = S.set(se.id); if (st) await S.write('setlists', st.id, setData(st), { shared: $('setShared').checked }); });
   $('setSel').onclick = () => { se.selecting = !se.selecting; se.sel.clear(); renderSetEditor(); };
