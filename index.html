@@ -191,6 +191,8 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
 @media(max-width:600px){#pSongs .stick h1{display:none}#pSongs .stick{padding-top:0}}
 .fbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:-4px}
 .fbar button{min-width:40px;min-height:38px;border-radius:9px;border:1px solid var(--line);background:var(--btn);font-size:15px;padding:0 10px}
+.fbar .fcust{display:inline-block;position:relative;overflow:hidden;cursor:pointer;border:1px solid var(--line);background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
+.fbar .fcust input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
 .fbar .fsw{min-width:30px;width:30px;height:30px;min-height:30px;border-radius:15px;padding:0}
 .fsep{width:1px;height:26px;background:var(--line);margin:0 2px}
 pre.song .fb{font-weight:700}
@@ -243,7 +245,7 @@ pre.song.nob .fb{font-weight:inherit}
     <p class="note" id="count"></p>
     </div>
     <ul class="list" id="songList"></ul>
-    <p class="note" style="margin-top:14px">Need to transpose a PDF or Word file as it is? Use the <a href="viewer/">file viewer</a>. <span style="opacity:.6">· Version 26</span></p>
+    <p class="note" style="margin-top:14px">Need to transpose a PDF or Word file as it is? Use the <a href="viewer/">file viewer</a>. <span style="opacity:.6">· Version 27</span></p>
   </section>
 
   <section id="pPick" hidden>
@@ -310,12 +312,22 @@ pre.song.nob .fb{font-weight:inherit}
         <button type="button" data-f="i" title="Italic" aria-label="Italic"><i>I</i></button>
         <button type="button" data-f="u" title="Underline" aria-label="Underline"><u>U</u></button>
         <span class="fsep"></span>
-        <button type="button" data-f="c" data-v="#c0132f" aria-label="Red" class="fsw" style="background:#c0132f"></button>
-        <button type="button" data-f="c" data-v="#1f4fbf" aria-label="Blue" class="fsw" style="background:#1f4fbf"></button>
-        <button type="button" data-f="c" data-v="#1d7a3a" aria-label="Green" class="fsw" style="background:#1d7a3a"></button>
-        <button type="button" data-f="c" data-v="#b8860b" aria-label="Gold" class="fsw" style="background:#b8860b"></button>
-        <button type="button" data-f="c" data-v="#7a2fbf" aria-label="Purple" class="fsw" style="background:#7a2fbf"></button>
+        <button type="button" data-f="c" data-v="#c0132f" aria-label="Red" title="Red" class="fsw" style="background:#c0132f"></button>
+        <button type="button" data-f="c" data-v="#7f0e1f" aria-label="Dark red" title="Dark red" class="fsw" style="background:#7f0e1f"></button>
+        <button type="button" data-f="c" data-v="#d9620b" aria-label="Orange" title="Orange" class="fsw" style="background:#d9620b"></button>
+        <button type="button" data-f="c" data-v="#b8860b" aria-label="Gold" title="Gold" class="fsw" style="background:#b8860b"></button>
+        <button type="button" data-f="c" data-v="#7a7a12" aria-label="Olive" title="Olive" class="fsw" style="background:#7a7a12"></button>
+        <button type="button" data-f="c" data-v="#1d7a3a" aria-label="Green" title="Green" class="fsw" style="background:#1d7a3a"></button>
+        <button type="button" data-f="c" data-v="#0f7c7c" aria-label="Teal" title="Teal" class="fsw" style="background:#0f7c7c"></button>
+        <button type="button" data-f="c" data-v="#1f8fd6" aria-label="Light blue" title="Light blue" class="fsw" style="background:#1f8fd6"></button>
+        <button type="button" data-f="c" data-v="#1f4fbf" aria-label="Blue" title="Blue" class="fsw" style="background:#1f4fbf"></button>
+        <button type="button" data-f="c" data-v="#14286b" aria-label="Navy" title="Navy" class="fsw" style="background:#14286b"></button>
+        <button type="button" data-f="c" data-v="#7a2fbf" aria-label="Purple" title="Purple" class="fsw" style="background:#7a2fbf"></button>
+        <button type="button" data-f="c" data-v="#c2307a" aria-label="Pink" title="Pink" class="fsw" style="background:#c2307a"></button>
+        <button type="button" data-f="c" data-v="#7a4a1f" aria-label="Brown" title="Brown" class="fsw" style="background:#7a4a1f"></button>
+        <button type="button" data-f="c" data-v="#6b6b6b" aria-label="Gray" title="Gray" class="fsw" style="background:#6b6b6b"></button>
         <button type="button" data-f="c" data-v="" aria-label="Default color" title="Default color" class="fsw" style="background:linear-gradient(135deg,#111 50%,#fff 50%)"></button>
+        <label class="fsw fcust" title="Pick any color" aria-label="Pick any color"><input type="color" id="edColor" value="#e91e63"></label>
         <span class="fsep"></span>
         <button type="button" data-f="clear" title="Remove formatting from the selected text">Clear</button>
         <button type="button" data-f="clearall" title="Remove all formatting">Clear all</button>

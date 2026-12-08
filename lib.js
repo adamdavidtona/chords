@@ -1,5 +1,5 @@
 {
-  const APP_VERSION = '26';
+  const APP_VERSION = '27';
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -660,6 +660,10 @@
     }
     ta.focus(); ta.setSelectionRange(a, b); edPreview();
   }
+  { const ta = $('edText'); let sel = [0, 0]; const keep = () => { sel = [ta.selectionStart, ta.selectionEnd]; };
+    ['select', 'keyup', 'mouseup', 'touchend', 'input'].forEach((ev) => ta.addEventListener(ev, keep));
+    $('edColor').addEventListener('input', (e) => { ta.setSelectionRange(sel[0], sel[1]); edFmt('c', e.target.value); });
+    $('edColor').addEventListener('change', () => { ta.focus(); ta.setSelectionRange(sel[0], sel[1]); }); }
   document.querySelectorAll('#edBar [data-f]').forEach((b) => { b.onmousedown = (e) => e.preventDefault(); b.onclick = () => edFmt(b.dataset.f, b.dataset.v); });
   function edPreview() {
     $('edText').className = 'paste f-' + $('edFont').value;
