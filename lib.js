@@ -56,14 +56,27 @@
       modal((box, close) => {
         box.appendChild(el('h3', '', opts.title || 'Choose a key'));
         if (opts.help) box.appendChild(el('p', 'note', opts.help));
-        const grid = el('div', 'keys');
-        for (let i = 0; i < 12; i++) {
-          const b = el('button', '', bestName(i, opts.minor, opts.sol));
-          if (i === opts.current) b.classList.add('cur');
-          if (i === opts.original) b.classList.add('orig');
-          b.onclick = () => { close(); res({ idx: i }); };
-          grid.appendChild(b);
+        let minor = !!opts.minor;
+        if (opts.modeToggle) {
+          const mt = el('div', 'chips');
+          const mj = el('button', 'chip', 'Mayor (major)'), mn = el('button', 'chip', 'Menor (minor)');
+          const paint = () => { mj.setAttribute('aria-pressed', String(!minor)); mn.setAttribute('aria-pressed', String(minor)); draw(); };
+          mj.onclick = () => { minor = false; paint(); }; mn.onclick = () => { minor = true; paint(); };
+          mt.append(mj, mn); box.appendChild(mt);
+          setTimeout(paint, 0);
         }
+        const grid = el('div', 'keys');
+        const draw = () => {
+          grid.textContent = '';
+          for (let i = 0; i < 12; i++) {
+            const b = el('button', '', bestName(i, minor, opts.sol));
+            if (i === opts.current && (!opts.modeToggle || minor === !!opts.minor)) b.classList.add('cur');
+            if (i === opts.original) b.classList.add('orig');
+            b.onclick = () => { close(); res({ idx: i, minor }); };
+            grid.appendChild(b);
+          }
+        };
+        draw();
         box.appendChild(grid);
         const acts = el('div', 'acts');
         if (opts.allowOriginal) { const o = el('button', 'btn', 'Back to original key'); o.onclick = () => { close(); res({ original: true }); }; acts.appendChild(o); }
@@ -428,7 +441,7 @@
   function updateSelbar() {
     $('selbar').hidden = !lib.selecting;
     $('selCount').textContent = lib.sel.size + ' selected';
-    ['selKey', 'selAdd', 'selDel', 'selTags'].forEach((id) => { $(id).disabled = !lib.sel.size; });
+    ['selKey', 'selOrig', 'selAdd', 'selDel', 'selTags'].forEach((id) => { $(id).disabled = !lib.sel.size; });
     $('selLink').disabled = !(lib.sel.size === 1 || lib.sel.size === 2);
     $('selLink').title = lib.sel.size > 2 ? 'Select one song, or the two songs to link' : 'Link as language versions';
   }
@@ -490,6 +503,16 @@
       };
       acts.append(c, ok); box.appendChild(acts);
     });
+  };
+  // Fix the original key (major or minor) of the selected songs
+  $('selOrig').onclick = async () => {
+    const rows = [...lib.sel].map((id) => S.song(id)).filter(Boolean); if (!rows.length) return;
+    const p0 = parseKey(rows[0].origKey) || { idx: 0, minor: false };
+    const r = await pickKey({ title: 'Original key' + (rows.length === 1 ? ' of ' + rows[0].title : ' for ' + rows.length + ' songs'), help: 'Use this when the original key is wrong, for example Em that should be G. Songs set to play in another key go back to the original.', minor: p0.minor, current: p0.idx, modeToggle: true });
+    if (!r) return;
+    const origKey = bestName(r.idx, r.minor, false);
+    await S.writeMany('songs', rows.map((s) => ({ id: s.id, data: Object.assign(songData(s), { origKey, key: '', spell: '' }) })));
+    toast('Original key set to ' + origKey + '.');
   };
   // Link + : two selected songs are linked to each other; with one selected, pick its other language version
   $('selLink').onclick = async () => {
@@ -1288,7 +1311,7 @@
   function applyAdmin() {
     $('newBtn').hidden = !S.admin; $('impBtn').hidden = !S.admin; $('bakBtn').hidden = !S.admin; $('newSet').hidden = S.mode === 'fb' && !S.profile; $('selBtn').hidden = S.mode === 'fb' && !S.profile;
     $('acctBtn').hidden = S.mode !== 'fb' || !S.uid;
-    $('selKey').hidden = !S.admin; $('selDel').hidden = !S.admin; $('selTags').hidden = !S.admin; $('selLink').hidden = !S.admin;
+    $('selKey').hidden = !S.admin; $('selDel').hidden = !S.admin; $('selTags').hidden = !S.admin; $('selLink').hidden = !S.admin; $('selOrig').hidden = !S.admin;
     if (player.open) showSong(false);
     renderSetEditor();
   }
