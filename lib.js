@@ -370,6 +370,8 @@
       const main = el('button', 'main');
       const tt = el('span', 't', s.title || 'Untitled');
       tagsOf(s).concat(modeTag(s) === 'menor' ? ['menor'] : []).forEach((t) => tt.appendChild(el('span', 'tagl', tagName(t))));
+      const lk = s.link && S.song(s.link);
+      if (lk) { const x = el('span', 'tagl', '⇄ ' + langOf(lk)); x.title = 'Linked with ' + lk.title; tt.appendChild(x); }
       main.appendChild(tt);
       main.appendChild(el('span', 's', (leader() ? '' : 'Original ' + (s.origKey || '?') + (firstLyric(s.text) ? ' · ' : '')) + firstLyric(s.text).slice(0, 60)));
       main.onclick = () => {
@@ -388,6 +390,8 @@
     $('selbar').hidden = !lib.selecting;
     $('selCount').textContent = lib.sel.size + ' selected';
     ['selKey', 'selAdd', 'selDel', 'selTags'].forEach((id) => { $(id).disabled = !lib.sel.size; });
+    $('selLink').disabled = !(lib.sel.size === 1 || lib.sel.size === 2);
+    $('selLink').title = lib.sel.size > 2 ? 'Select one song, or the two songs to link' : 'Link as language versions';
   }
   $('q').addEventListener('input', renderSongs);
   $('selBtn').onclick = () => { lib.selecting = !lib.selecting; lib.sel.clear(); $('selBtn').textContent = lib.selecting ? 'Cancel' : 'Select'; renderSongs(); updateSelbar(); };
@@ -432,6 +436,17 @@
       const ad = el('button', 'btn go', 'Add'); ad.onclick = () => apply(true);
       acts.append(c, rm, ad); box.appendChild(acts);
     });
+  };
+  // Link + : two selected songs are linked to each other; with one selected, pick its other language version
+  $('selLink').onclick = async () => {
+    const rows = [...lib.sel].map((id) => S.song(id)).filter(Boolean);
+    let a = rows[0], b = rows[1];
+    if (!a) return;
+    if (!b) { b = await pickSong('Other language version of ' + a.title, a.id); if (!b) return; }
+    else if (!(await confirmBox('Link these two songs?', a.title + ' and ' + b.title + ' become language versions of each other. Inside either song, a button switches to the other.', 'Link'))) return;
+    await linkSongs(a, b);
+    toast('Linked ' + a.title + ' with ' + b.title + '.');
+    $('selDone').onclick();
   };
   $('selDel').onclick = async () => {
     const n = lib.sel.size;
@@ -1142,7 +1157,7 @@
   function applyAdmin() {
     $('newBtn').hidden = !S.admin; $('impBtn').hidden = !S.admin; $('bakBtn').hidden = !S.admin; $('newSet').hidden = S.mode === 'fb' && !S.profile; $('selBtn').hidden = S.mode === 'fb' && !S.profile;
     $('acctBtn').hidden = S.mode !== 'fb' || !S.uid;
-    $('selKey').hidden = !S.admin; $('selDel').hidden = !S.admin; $('selTags').hidden = !S.admin;
+    $('selKey').hidden = !S.admin; $('selDel').hidden = !S.admin; $('selTags').hidden = !S.admin; $('selLink').hidden = !S.admin;
     if (player.open) showSong(false);
     renderSetEditor();
   }
