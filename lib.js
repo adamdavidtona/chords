@@ -233,7 +233,7 @@
   const TAGS = [['alabanza', 'Alabanza', 'Tipo'], ['adoracion', 'Adoración', 'Tipo'], ['himno', 'Himno', 'Tipo'], ['instrumental', 'Instrumental', 'Tipo'],
     ['corito', 'Corito', 'Ritmo'], ['balada', 'Balada', 'Ritmo'], ['vals', 'Vals', 'Ritmo'], ['ranchera', 'Ranchera', 'Ritmo'], ['corrido', 'Corrido', 'Ritmo'], ['huapango', 'Huapango', 'Ritmo'],
     ['cumbia', 'Cumbia', 'Ritmo'], ['merengue', 'Merengue', 'Ritmo'], ['salsa', 'Salsa', 'Ritmo'], ['bolero', 'Bolero', 'Ritmo'], ['marcha', 'Marcha', 'Ritmo'],
-    ['country', 'Country', 'Ritmo'], ['gospel', 'Gospel', 'Ritmo'], ['pop', 'Pop', 'Ritmo'], ['rock', 'Rock', 'Ritmo']];
+    ['country', 'Country', 'Ritmo'], ['gospel', 'Gospel', 'Ritmo'], ['swing', 'Swing', 'Ritmo'], ['pop', 'Pop', 'Ritmo'], ['rock', 'Rock', 'Ritmo']];
   // Mayor / Menor come from each song's original key automatically (no need to tag them)
   const AUTO = [['mayor', 'Mayor', 'Tonalidad (automática)'], ['menor', 'Menor', 'Tonalidad (automática)']];
   const tagName = (t) => (TAGS.concat(AUTO).find((x) => x[0] === t) || [t, t])[1];
