@@ -230,8 +230,8 @@
   $('modeLeader').onclick = () => switchMode('leader');
 
   /* ---------- tags and language ---------- */
-  const TAGS = [['alabanza', 'Alabanza', 'Tipo'], ['adoracion', 'Adoración', 'Tipo'], ['corito', 'Corito', 'Tipo'], ['himno', 'Himno', 'Tipo'], ['instrumental', 'Instrumental', 'Tipo'],
-    ['balada', 'Balada', 'Ritmo'], ['vals', 'Vals', 'Ritmo'], ['ranchera', 'Ranchera', 'Ritmo'], ['corrido', 'Corrido', 'Ritmo'], ['huapango', 'Huapango', 'Ritmo'],
+  const TAGS = [['alabanza', 'Alabanza', 'Tipo'], ['adoracion', 'Adoración', 'Tipo'], ['himno', 'Himno', 'Tipo'], ['instrumental', 'Instrumental', 'Tipo'],
+    ['corito', 'Corito', 'Ritmo'], ['balada', 'Balada', 'Ritmo'], ['vals', 'Vals', 'Ritmo'], ['ranchera', 'Ranchera', 'Ritmo'], ['corrido', 'Corrido', 'Ritmo'], ['huapango', 'Huapango', 'Ritmo'],
     ['cumbia', 'Cumbia', 'Ritmo'], ['merengue', 'Merengue', 'Ritmo'], ['salsa', 'Salsa', 'Ritmo'], ['bolero', 'Bolero', 'Ritmo'], ['marcha', 'Marcha', 'Ritmo'],
     ['country', 'Country', 'Ritmo'], ['gospel', 'Gospel', 'Ritmo'], ['pop', 'Pop', 'Ritmo'], ['rock', 'Rock', 'Ritmo']];
   const tagName = (t) => (TAGS.find((x) => x[0] === t) || [t, t])[1];
