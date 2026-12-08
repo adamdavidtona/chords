@@ -230,12 +230,17 @@
   $('modeLeader').onclick = () => switchMode('leader');
 
   /* ---------- tags and language ---------- */
-  const TAGS = [['alabanza', 'Alabanza'], ['adoracion', 'Adoración'], ['corito', 'Corito'], ['instrumental', 'Instrumental']];
+  const TAGS = [['alabanza', 'Alabanza', 'Tipo'], ['adoracion', 'Adoración', 'Tipo'], ['corito', 'Corito', 'Tipo'], ['himno', 'Himno', 'Tipo'], ['instrumental', 'Instrumental', 'Tipo'],
+    ['balada', 'Balada', 'Ritmo'], ['vals', 'Vals', 'Ritmo'], ['ranchera', 'Ranchera', 'Ritmo'], ['corrido', 'Corrido', 'Ritmo'], ['huapango', 'Huapango', 'Ritmo'],
+    ['cumbia', 'Cumbia', 'Ritmo'], ['merengue', 'Merengue', 'Ritmo'], ['salsa', 'Salsa', 'Ritmo'], ['bolero', 'Bolero', 'Ritmo'], ['marcha', 'Marcha', 'Ritmo'],
+    ['country', 'Country', 'Ritmo'], ['gospel', 'Gospel', 'Ritmo'], ['pop', 'Pop', 'Ritmo'], ['rock', 'Rock', 'Ritmo']];
   const tagName = (t) => (TAGS.find((x) => x[0] === t) || [t, t])[1];
   const tagsOf = (s) => (Array.isArray(s && s.tags) ? s.tags : []);
   function chipGroup(host, selected, onChange) {
-    host.textContent = '';
-    TAGS.forEach(([id, name]) => {
+    host.textContent = ''; host.style.alignItems = 'center';
+    let grp = '';
+    TAGS.forEach(([id, name, g]) => {
+      if (g !== grp) { grp = g; const h = el('div', 'taggrp', g); host.appendChild(h); }
       const b = el('button', 'chip', name); b.type = 'button'; b.setAttribute('aria-pressed', String(selected.has(id)));
       b.onclick = () => { selected.has(id) ? selected.delete(id) : selected.add(id); b.setAttribute('aria-pressed', String(selected.has(id))); if (onChange) onChange(); };
       host.appendChild(b);
