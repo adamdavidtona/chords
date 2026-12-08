@@ -294,6 +294,17 @@
       });
     });
   }
+  // Language versions keep the same tags: copy tags from each written row to its linked song
+  function withPartners(rows) {
+    const out = rows.slice();
+    rows.forEach((r) => {
+      const me = S.song(r.id); const pid = r.data.link !== undefined ? r.data.link : me && me.link; const p = pid && S.song(pid);
+      if (!p || out.some((x) => x.id === p.id)) return;
+      if (JSON.stringify(tagsOf(p)) === JSON.stringify(r.data.tags || [])) return;
+      out.push({ id: p.id, data: Object.assign(songData(p), { tags: r.data.tags || [] }) });
+    });
+    return out;
+  }
   // Link two songs as language versions of each other (b = null to unlink a). Old partners are unlinked.
   async function linkSongs(a, b) {
     const rows = [];
@@ -301,7 +312,11 @@
     if (a.link && S.song(a.link)) put(S.song(a.link), '');
     if (b && b.link && S.song(b.link)) put(S.song(b.link), '');
     put(a, b ? b.id : '');
-    if (b) put(b, a.id);
+    if (b) {
+      put(b, a.id);
+      const both = TAGS.map((x) => x[0]).filter((t) => tagsOf(a).includes(t) || tagsOf(b).includes(t)); // language versions share the same tags
+      rows.find((x) => x.id === a.id).data.tags = both; rows.find((x) => x.id === b.id).data.tags = both;
+    }
     await S.writeMany('songs', rows);
   }
 
@@ -311,7 +326,7 @@
     pre.className = 'song f-' + (font || 'calibri') + (plain ? ' lyr' : '');
     pre.textContent = '';
     const frag = document.createDocumentFragment();
-    const chs = [];
+    const chs = []; let prevEl = null;
     (text || '').split('\n').forEach((line, i) => {
       if (i) frag.appendChild(document.createTextNode('\n'));
       if (!plain && CT.isChordLine(line)) {
@@ -322,10 +337,10 @@
           if (/\S/.test(tok) && CT.isChordToken(tok)) { const c = el('span', 'ch', tok); c.dataset.o = tok; cl.appendChild(c); chs.push(c); }
           else cl.appendChild(document.createTextNode(tok));
         }
-        frag.appendChild(cl);
+        frag.appendChild(cl); prevEl = cl;
       } else if (LABEL.test(line) && !/[,.]\s*\S+\s+\S+\s+\S+/.test(line)) {
-        frag.appendChild(el('span', 'lab', line));
-      } else frag.appendChild(document.createTextNode(line));
+        prevEl = frag.appendChild(el('span', 'lab', line));
+      } else { const ly = el('span', 'ly', line); if (prevEl && prevEl.className === 'cl') prevEl._ly = ly; prevEl = frag.appendChild(ly); }
     });
     pre.appendChild(frag);
     // lock each chord to the width of the original chord name (in em, so it scales with the text size)
@@ -379,12 +394,36 @@
         openPlayer(list.map((x) => ({ id: x.id })), i, { kind: 'song' });
       };
       li.appendChild(main);
+      li.addEventListener('contextmenu', (e) => { e.preventDefault(); songMenu(s.id, e.clientX, e.clientY); });
+      let lp = 0, lx = 0, ly = 0;
+      li.addEventListener('touchstart', (e) => { if (e.touches.length !== 1) return; lx = e.touches[0].clientX; ly = e.touches[0].clientY; lp = setTimeout(() => { lp = 0; li._lp = true; songMenu(s.id, lx, ly); }, 550); }, { passive: true });
+      li.addEventListener('touchmove', (e) => { if (lp && (Math.abs(e.touches[0].clientX - lx) > 10 || Math.abs(e.touches[0].clientY - ly) > 10)) { clearTimeout(lp); lp = 0; } }, { passive: true });
+      li.addEventListener('touchend', (e) => { if (lp) { clearTimeout(lp); lp = 0; } if (li._lp) { li._lp = false; e.preventDefault(); } });
       if (leader()) { ul.appendChild(li); return; }
       const kb = el('span', 'keyb', curKeyOf(s)); kb.style.display = 'inline-flex'; kb.style.alignItems = 'center'; kb.style.justifyContent = 'center';
       kb.title = s.key && s.key !== s.origKey ? 'Set to ' + s.key + ' (original ' + s.origKey + ')' : 'Original key';
       li.appendChild(kb);
       ul.appendChild(li);
     });
+  }
+  // Right-click (or long-press) a song: turn on selecting, tick it, and show the selection actions in a menu
+  function songMenu(id, x, y) {
+    if (!lib.selecting) { lib.selecting = true; lib.sel.clear(); $('selBtn').textContent = 'Cancel'; }
+    lib.sel.add(id); renderSongs(); updateSelbar();
+    const old = document.querySelector('.ctxmenu'); if (old) old.remove();
+    const m = el('div', 'ctxmenu'); m.setAttribute('role', 'menu');
+    m.appendChild(el('div', 'ctxh', lib.sel.size + ' selected'));
+    [...$('selbar').querySelectorAll('button')].filter((b) => !b.hidden && b.id !== 'selDone' && getComputedStyle(b).display !== 'none').forEach((b) => {
+      const it = el('button', 'ctxi' + (b.classList.contains('danger') ? ' danger' : ''), b.textContent); it.setAttribute('role', 'menuitem'); it.disabled = b.disabled;
+      it.onclick = () => { m.remove(); b.click(); }; m.appendChild(it);
+    });
+    const done = el('button', 'ctxi', 'Clear selection'); done.onclick = () => { m.remove(); $('selDone').onclick(); }; m.appendChild(done);
+    document.body.appendChild(m);
+    const r = m.getBoundingClientRect();
+    m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+    m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+    const off = (e) => { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('pointerdown', off, true); } };
+    setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
   }
   function updateSelbar() {
     $('selbar').hidden = !lib.selecting;
@@ -429,7 +468,7 @@
       const apply = async (add) => {
         if (!chosen.size) { toast('Pick at least one tag.'); return; }
         close();
-        await S.writeMany('songs', rows.map((s) => { const t = new Set(tagsOf(s)); chosen.forEach((x) => (add ? t.add(x) : t.delete(x))); return { id: s.id, data: Object.assign(songData(s), { tags: TAGS.map((x) => x[0]).filter((x) => t.has(x)) }) }; }));
+        await S.writeMany('songs', withPartners(rows.map((s) => { const t = new Set(tagsOf(s)); chosen.forEach((x) => (add ? t.add(x) : t.delete(x))); return { id: s.id, data: Object.assign(songData(s), { tags: TAGS.map((x) => x[0]).filter((x) => t.has(x)) }) }; })));
         toast((add ? 'Tags added to ' : 'Tags removed from ') + rows.length + ' song' + (rows.length === 1 ? '.' : 's.'));
       };
       const rm = el('button', 'btn danger', 'Remove'); rm.onclick = () => apply(false);
@@ -541,6 +580,7 @@
       $('edSave').disabled = true;
       try {
         await S.write('songs', ed.id, data);
+        if ((old.link || '') === ed.link) { const extra = withPartners([{ id: ed.id, data }]).slice(1); if (extra.length) await S.writeMany('songs', extra); }
         if ((old.link || '') !== ed.link) await linkSongs(Object.assign({}, old, data, { id: ed.id }), ed.link ? S.song(ed.link) : null);
         $('vEdit').hidden = true; toast('Saved. The chords version is unchanged.');
       } catch (e) { } finally { $('edSave').disabled = false; }
@@ -558,6 +598,7 @@
     try {
       const id = await S.write('songs', ed.id, data);
       const me = S.song(id) || Object.assign({ id }, data);
+      if ((me.link || '') === ed.link) { const extra = withPartners([{ id, data: Object.assign({}, data, { link: ed.link }) }]).slice(1); if (extra.length) await S.writeMany('songs', extra); }
       if ((me.link || '') !== ed.link) await linkSongs(Object.assign({}, me, data, { id }), ed.link ? S.song(ed.link) : null);
       $('vEdit').hidden = true;
       toast('Saved.');
@@ -897,33 +938,108 @@
   async function saveItems(st, items) { await S.write('setlists', st.id, setData(Object.assign({}, st, { items }))); }
   $('setBack').onclick = () => { $('vSet').hidden = true; };
   $('setPlay').onclick = () => playSet(se.id, 0);
-  // PDF: one song per page, each in its setlist key, through the browser's print / Save as PDF
-  $('setPdf').onclick = () => {
-    const st = S.set(se.id); if (!st || !st.items.length) { toast('Add songs first.'); return; }
+  // PDF: one song per page, each in its setlist key, through the browser's print / Save as PDF. Styles are chosen first.
+  const PDF_DEF = { chordColor: '#b0123f', chordBold: true, lyricColor: '#111111', lyricBold: false, labelColor: '#4f0f23', titleColor: '#111111', size: 1, keyLine: true, spacing: 1.4 };
+  const pdfStyle = () => { try { return Object.assign({}, PDF_DEF, leader() ? { labelColor: '#0d1b3a' } : {}, JSON.parse(localStorage.getItem('hs.pdf.' + APP.mode) || '{}')); } catch (e) { return Object.assign({}, PDF_DEF); } };
+  function applyPdfVars(node, st) {
+    node.style.setProperty('--pc', st.chordColor); node.style.setProperty('--pcw', st.chordBold ? '700' : '400');
+    node.style.setProperty('--pl', st.lyricColor); node.style.setProperty('--plw', st.lyricBold ? '700' : '400');
+    node.style.setProperty('--pb', st.labelColor); node.style.setProperty('--pt', st.titleColor); node.style.setProperty('--plh', String(st.spacing));
+  }
+  // Bold lyrics or regular chords change letter widths: move each chord so it stays over the same letter as in the normal look
+  function realign(pre, st) {
+    const pairs = [...pre.querySelectorAll('.cl')].filter((c) => c._ly && c._ly.firstChild);
+    if (!pairs.length || (st.chordBold && !st.lyricBold)) return;
+    const host = pre.closest('.pstyle');
+    const charX = (ly, x) => { // index and fraction of the lyric letter under x
+      const t = ly.firstChild, r = document.createRange();
+      for (let i = 0; i < t.length; i++) { r.setStart(t, i); r.setEnd(t, i + 1); const b = r.getBoundingClientRect(); if (x < b.right || i === t.length - 1) return { i, f: b.width ? Math.max(0, Math.min(1.5, (x - b.left) / b.width)) : 0, past: x >= b.right ? x - b.right : 0 }; }
+      return null;
+    };
+    const posOf = (ly, p) => { const t = ly.firstChild, r = document.createRange(); r.setStart(t, p.i); r.setEnd(t, p.i + 1); const b = r.getBoundingClientRect(); return p.past ? b.right + p.past : b.left + p.f * b.width; };
+    const saved = [host.style.getPropertyValue('--pcw'), host.style.getPropertyValue('--plw')];
+    host.style.setProperty('--pcw', '700'); host.style.setProperty('--plw', '400');
+    const marks = pairs.map((c) => [...c.querySelectorAll('.ch')].map((ch) => ({ ch, p: charX(c._ly, ch.getBoundingClientRect().left) })));
+    host.style.setProperty('--pcw', saved[0]); host.style.setProperty('--plw', saved[1]);
+    pairs.forEach((c, k) => marks[k].forEach((m) => { if (!m.p) return; const d = posOf(c._ly, m.p) - m.ch.getBoundingClientRect().left; m.ch.style.transform = 'translateX(' + d.toFixed(2) + 'px)'; }));
+  }
+  function printPage(s, it, st) {
+    const b = baseKey(it, s); const n = mod(b.idx - b.o.idx);
+    const pg = el('div', 'pp');
+    pg.appendChild(el('h2', null, s.title));
+    if (!leader() && st.keyLine) pg.appendChild(el('div', 'pk', 'Key ' + keyName(b.idx, b.o.minor, b.spell, b.o.sol) + (n ? ' (original ' + s.origKey + ')' : '')));
+    const pre = el('pre'); pg.appendChild(pre);
+    return { pg, pre, render: () => { if (leader()) renderSong(pre, leaderText(s), 0, 'sharp', s.font, true); else renderSong(pre, s.text, n, b.spell, s.font); } };
+  }
+  function buildPrint(stl, st) {
     let area = $('printArea'); if (area) area.remove();
-    area = el('div'); area.id = 'printArea';
-    const meas = el('div'); meas.id = 'printMeasure'; document.body.appendChild(meas);
+    area = el('div', 'pstyle'); area.id = 'printArea'; applyPdfVars(area, st);
+    const meas = el('div', 'pstyle'); meas.id = 'printMeasure'; applyPdfVars(meas, st); document.body.appendChild(meas);
     const W = 710, H = 900; // printable area in CSS px (Letter or A4 with 12mm margins)
-    st.items.forEach((it) => {
+    stl.items.forEach((it) => {
       const s = S.song(it.id); if (!s) return;
-      const b = baseKey(it, s); const n = mod(b.idx - b.o.idx);
-      const pg = el('div', 'pp');
-      pg.appendChild(el('h2', null, s.title));
-      if (!leader()) pg.appendChild(el('div', 'pk', 'Key ' + keyName(b.idx, b.o.minor, b.spell, b.o.sol) + (n ? ' (original ' + s.origKey + ')' : '')));
-      const pre = el('pre'); meas.appendChild(pre); pre.style.fontSize = '16px';
-      if (leader()) renderSong(pre, leaderText(s), 0, 'sharp', s.font, true); else renderSong(pre, s.text, n, b.spell, s.font);
-      const w = pre.scrollWidth, h = pre.scrollHeight;
-      const fs = Math.max(8, Math.min(leader() ? 24 : 20, 16 * W / w, 16 * (H - 60) / h));
-      pre.style.fontSize = fs.toFixed(2) + 'px';
-      pg.appendChild(pre); area.appendChild(pg);
+      const pp = printPage(s, it, st); meas.appendChild(pp.pg); pp.pre.style.fontSize = '16px'; pp.render();
+      const w = pp.pre.scrollWidth, h = pp.pre.scrollHeight;
+      const fs = Math.max(8, Math.min((leader() ? 24 : 20) * st.size, 16 * W / w, 16 * (H - 60) / h));
+      pp.pre.style.fontSize = fs.toFixed(2) + 'px'; pp.render(); realign(pp.pre, st);
+      area.appendChild(pp.pg);
     });
     meas.remove();
+    return area;
+  }
+  function doPrint(stl, st) {
+    const area = buildPrint(stl, st);
     document.body.appendChild(area);
-    const prevTitle = document.title; document.title = (st.name || 'Setlist').replace(/[\\/:*?"<>|]/g, '-');
+    const prevTitle = document.title; document.title = (stl.name || 'Setlist').replace(/[\\/:*?"<>|]/g, '-');
     document.body.classList.add('printing');
     const done = () => { document.body.classList.remove('printing'); document.title = prevTitle; window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);
     setTimeout(() => window.print(), 50);
+  }
+  $('setPdf').onclick = () => {
+    const stl = S.set(se.id); if (!stl || !stl.items.length) { toast('Add songs first.'); return; }
+    const st = pdfStyle();
+    const first = stl.items.map((it) => ({ it, s: S.song(it.id) })).find((x) => x.s);
+    modal((box, close) => {
+      box.style.width = 'min(760px,100%)';
+      box.appendChild(el('h3', '', 'PDF style'));
+      const grid = el('div', 'pdfopts');
+      const color = (label, key, swatches) => {
+        const w = el('div', 'popt'); w.appendChild(el('b', '', label));
+        const row = el('div', 'sw');
+        swatches.forEach((c) => { const b = el('button', 'swb'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', label + ' ' + c); b.setAttribute('aria-pressed', String(st[key].toLowerCase() === c)); b.onclick = () => { st[key] = c; row.querySelectorAll('.swb').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); pick.value = c; draw(); }; row.appendChild(b); });
+        const pick = el('input'); pick.type = 'color'; pick.value = st[key]; pick.setAttribute('aria-label', label + ' custom color'); pick.oninput = () => { st[key] = pick.value; row.querySelectorAll('.swb').forEach((x) => x.setAttribute('aria-pressed', 'false')); draw(); };
+        row.appendChild(pick); w.appendChild(row); grid.appendChild(w);
+      };
+      const toggle = (label, key) => { const l = el('label', 'ptog'); const c = el('input'); c.type = 'checkbox'; c.checked = !!st[key]; c.onchange = () => { st[key] = c.checked; draw(); }; l.append(c, document.createTextNode(' ' + label)); return l; };
+      const sel = (label, key, opts) => { const l = el('label', 'popt'); l.appendChild(el('b', '', label)); const x = el('select'); opts.forEach(([v, t]) => x.appendChild(new Option(t, String(v)))); x.value = String(st[key]); x.onchange = () => { st[key] = parseFloat(x.value); draw(); }; l.appendChild(x); return l; };
+      if (!leader()) color('Chords', 'chordColor', ['#b0123f', '#000000', '#1f4fbf', '#0d1b3a', '#1d7a3a', '#b8860b']);
+      color('Lyrics', 'lyricColor', ['#111111', '#333333', '#0d1b3a', '#4f0f23', '#1f4fbf']);
+      color('Labels (CORO, CHORUS)', 'labelColor', ['#4f0f23', '#b0123f', '#0d1b3a', '#000000', '#1d7a3a']);
+      color('Titles', 'titleColor', ['#111111', '#b0123f', '#0d1b3a', '#4f0f23', '#1f4fbf']);
+      const t = el('div', 'popt'); t.appendChild(el('b', '', 'Bold'));
+      const tr = el('div', 'sw'); if (!leader()) tr.appendChild(toggle('Chords', 'chordBold')); tr.appendChild(toggle('Lyrics', 'lyricBold')); if (!leader()) tr.appendChild(toggle('Show key under title', 'keyLine'));
+      t.appendChild(tr); grid.appendChild(t);
+      const r2 = el('div', 'sw'); r2.style.gap = '12px';
+      r2.appendChild(sel('Text size', 'size', [[0.8, 'Smaller'], [1, 'Normal'], [1.2, 'Larger'], [1.4, 'Largest']]));
+      r2.appendChild(sel('Line spacing', 'spacing', [[1.2, 'Tight'], [1.4, 'Normal'], [1.7, 'Relaxed']]));
+      grid.appendChild(r2);
+      box.appendChild(grid);
+      box.appendChild(el('b', '', 'Preview'));
+      const prev = el('div', 'pdfprev'); box.appendChild(prev);
+      function draw() {
+        prev.textContent = '';
+        if (!first) return;
+        const holder = el('div', 'pstyle'); applyPdfVars(holder, st); prev.appendChild(holder);
+        const pp = printPage(first.s, first.it, st); holder.appendChild(pp.pg); pp.pre.style.fontSize = (15 * st.size).toFixed(1) + 'px'; pp.render(); realign(pp.pre, st);
+      }
+      const acts = el('div', 'acts');
+      const rs = el('button', 'btn', 'Reset'); rs.onclick = () => { Object.assign(st, PDF_DEF, leader() ? { labelColor: '#0d1b3a' } : {}); localStorage.removeItem('hs.pdf.' + APP.mode); close(); $('setPdf').onclick(); };
+      const c = el('button', 'btn', 'Cancel'); c.onclick = close;
+      const go = el('button', 'btn go', 'Create PDF'); go.onclick = () => { try { localStorage.setItem('hs.pdf.' + APP.mode, JSON.stringify(st)); } catch (e) { } close(); doPrint(stl, st); };
+      acts.append(rs, c, go); box.appendChild(acts);
+      draw();
+    });
   };
   $('setName').addEventListener('change', async () => { const st = S.set(se.id); const name = $('setName').value.trim() || 'Setlist'; if (st && name !== st.name) await S.write('setlists', st.id, setData(Object.assign({}, st, { name }))); });
   $('setShared').addEventListener('change', async () => { const st = S.set(se.id); if (st) await S.write('setlists', st.id, setData(st), { shared: $('setShared').checked }); });
