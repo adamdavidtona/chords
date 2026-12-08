@@ -1,5 +1,5 @@
 {
-  const APP_VERSION = '27';
+  const APP_VERSION = '28';
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -378,8 +378,15 @@
     const frag = document.createDocumentFragment();
     const chs = []; let prevEl = null; let off = 0;
     (text || '').split('\n').forEach((line, i) => {
-      if (i) { frag.appendChild(document.createTextNode('\n')); off += 1; }
+      if (i) { if (!plain) frag.appendChild(document.createTextNode('\n')); off += 1; }
       const lo = off; off += line.length;
+      if (plain) { // lyrics only: one block per line so each line can be aligned
+        const isLab = LABEL.test(line) && !/[,.]\s*\S+\s+\S+\s+\S+/.test(line);
+        const ln = el('span', (isLab ? 'lab' : 'ly') + ' ln');
+        if (line) fmtText(ln, line, lo, runs); else ln.textContent = ' ';
+        const r = runs.find((x) => x.a && x.e > lo && x.s < lo + line.length); if (r && line) ln.style.textAlign = r.a === 'c' ? 'center' : r.a === 'r' ? 'right' : '';
+        frag.appendChild(ln); return;
+      }
       if (!plain && CT.isChordLine(line)) {
         const cl = el('span', 'cl');
         const re = /\S+|\s+/g; let m;
@@ -634,8 +641,8 @@
     setTimeout(() => (s ? $('edText') : $('edTitle')).focus(), 50);
   }
   // per-character formatting while editing; saved as runs
-  const runsToChars = (runs, len) => { const a = new Array(len).fill(null); (runs || []).forEach((r) => { for (let i = Math.max(0, r.s); i < Math.min(len, r.e); i++) a[i] = Object.assign({}, a[i] || {}, r.b ? { b: 1 } : {}, r.i ? { i: 1 } : {}, r.u ? { u: 1 } : {}, r.c ? { c: r.c } : {}); }); return a; };
-  const key = (o) => (o ? (o.b ? 'b' : '') + (o.i ? 'i' : '') + (o.u ? 'u' : '') + (o.c || '') : '');
+  const runsToChars = (runs, len) => { const a = new Array(len).fill(null); (runs || []).forEach((r) => { for (let i = Math.max(0, r.s); i < Math.min(len, r.e); i++) a[i] = Object.assign({}, a[i] || {}, r.b ? { b: 1 } : {}, r.i ? { i: 1 } : {}, r.u ? { u: 1 } : {}, r.c ? { c: r.c } : {}, r.a ? { a: r.a } : {}); }); return a; };
+  const key = (o) => (o ? (o.b ? 'b' : '') + (o.i ? 'i' : '') + (o.u ? 'u' : '') + (o.c || '') + (o.a ? '|' + o.a : '') : '');
   const charsToRuns = (a) => { const out = []; let i = 0; while (i < a.length) { if (!key(a[i])) { i++; continue; } let j = i; while (j < a.length && key(a[j]) === key(a[i])) j++; out.push(Object.assign({ s: i, e: j }, a[i])); i = j; } return out; };
   function edFmtInit(runs) { ed.text0 = $('edText').value; ed.chars = runsToChars(runs, ed.text0.length); }
   function edFmtSync() { // keep formatting attached to the right letters after typing or pasting
@@ -648,6 +655,12 @@
   function edFmt(op, val) {
     const ta = $('edText'); edFmtSync();
     const a = ta.selectionStart, b = ta.selectionEnd;
+    if (op === 'a') { // align whole lines touched by the cursor or selection
+      const v = ta.value; const ls = v.lastIndexOf('\n', a - 1) + 1; let le = v.indexOf('\n', b > a && v[b - 1] === '\n' ? b - 1 : b); if (le < 0) le = v.length;
+      if (ls === le) { toast('Put the cursor on a line with words first.'); return; }
+      for (let i = ls; i < le; i++) { const c = Object.assign({}, ed.chars[i] || {}); if (val && val !== 'l') c.a = val; else delete c.a; ed.chars[i] = key(c) ? c : null; }
+      ta.focus(); ta.setSelectionRange(a, b); edPreview(); return;
+    }
     if (op !== 'clearall' && a === b) { toast('Select some text first, then tap the button.'); return; }
     const rng = op === 'clearall' ? [0, ed.chars.length] : [a, b];
     const has = (k) => { for (let i = rng[0]; i < rng[1]; i++) { if (/\s/.test(ta.value[i])) continue; if (!(ed.chars[i] && ed.chars[i][k])) return false; } return true; };

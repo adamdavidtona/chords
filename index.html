@@ -193,6 +193,7 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
 .fbar button{min-width:40px;min-height:38px;border-radius:9px;border:1px solid var(--line);background:var(--btn);font-size:15px;padding:0 10px}
 .fbar .fcust{display:inline-block;position:relative;overflow:hidden;cursor:pointer;border:1px solid var(--line);background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
 .fbar .fcust input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
+pre.song .ln{display:block}
 .fbar .fsw{min-width:30px;width:30px;height:30px;min-height:30px;border-radius:15px;padding:0}
 .fsep{width:1px;height:26px;background:var(--line);margin:0 2px}
 pre.song .fb{font-weight:700}
@@ -245,7 +246,7 @@ pre.song.nob .fb{font-weight:inherit}
     <p class="note" id="count"></p>
     </div>
     <ul class="list" id="songList"></ul>
-    <p class="note" style="margin-top:14px">Need to transpose a PDF or Word file as it is? Use the <a href="viewer/">file viewer</a>. <span style="opacity:.6">· Version 27</span></p>
+    <p class="note" style="margin-top:14px"><span style="opacity:.6">Version 28</span></p>
   </section>
 
   <section id="pPick" hidden>
@@ -328,6 +329,10 @@ pre.song.nob .fb{font-weight:inherit}
         <button type="button" data-f="c" data-v="#6b6b6b" aria-label="Gray" title="Gray" class="fsw" style="background:#6b6b6b"></button>
         <button type="button" data-f="c" data-v="" aria-label="Default color" title="Default color" class="fsw" style="background:linear-gradient(135deg,#111 50%,#fff 50%)"></button>
         <label class="fsw fcust" title="Pick any color" aria-label="Pick any color"><input type="color" id="edColor" value="#e91e63"></label>
+        <span class="fsep edLyrOnly" hidden></span>
+        <button type="button" data-f="a" data-v="l" class="edLyrOnly" hidden title="Align left" aria-label="Align left"><svg width="18" height="14" viewBox="0 0 18 14"><path d="M1 1h16M1 5h10M1 9h16M1 13h10" stroke="currentColor" stroke-width="2"/></svg></button>
+        <button type="button" data-f="a" data-v="c" class="edLyrOnly" hidden title="Center" aria-label="Center"><svg width="18" height="14" viewBox="0 0 18 14"><path d="M1 1h16M4 5h10M1 9h16M4 13h10" stroke="currentColor" stroke-width="2"/></svg></button>
+        <button type="button" data-f="a" data-v="r" class="edLyrOnly" hidden title="Align right" aria-label="Align right"><svg width="18" height="14" viewBox="0 0 18 14"><path d="M1 1h16M7 5h10M1 9h16M7 13h10" stroke="currentColor" stroke-width="2"/></svg></button>
         <span class="fsep"></span>
         <button type="button" data-f="clear" title="Remove formatting from the selected text">Clear</button>
         <button type="button" data-f="clearall" title="Remove all formatting">Clear all</button>
