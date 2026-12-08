@@ -458,22 +458,37 @@
   };
   $('selTags').onclick = () => {
     const rows = [...lib.sel].map((id) => S.song(id)).filter(Boolean);
-    const chosen = new Set();
+    // each tag: 'all' (every selected song has it), 'some', or 'none'. Tap to switch; 'some' is left alone unless tapped.
+    const state = {};
+    TAGS.forEach(([id]) => { const n = rows.filter((s) => tagsOf(s).includes(id)).length; state[id] = n === 0 ? 'none' : n === rows.length ? 'all' : 'some'; });
+    const start = Object.assign({}, state);
     modal((box, close) => {
-      box.appendChild(el('h3', '', 'Tags for ' + rows.length + ' song' + (rows.length === 1 ? '' : 's')));
-      box.appendChild(el('p', 'note', 'Pick tags, then add them to the selected songs or remove them.'));
-      const host = el('div', 'chips'); box.appendChild(host); chipGroup(host, chosen);
+      box.appendChild(el('h3', '', 'Tags for ' + (rows.length === 1 ? rows[0].title : rows.length + ' songs')));
+      box.appendChild(el('p', 'note', rows.length === 1 ? 'Highlighted tags are on this song. Tap to add or remove.' : 'Highlighted tags are on all selected songs; dashed ones are on some of them. Tap to add to all or remove from all.'));
+      const host = el('div', 'chips'); host.style.alignItems = 'center'; box.appendChild(host);
+      let grp = '';
+      TAGS.forEach(([id, name, g]) => {
+        if (g !== grp) { grp = g; host.appendChild(el('div', 'taggrp', g)); }
+        const b = el('button', 'chip', name); b.type = 'button';
+        const paint = () => { b.setAttribute('aria-pressed', String(state[id] === 'all')); b.classList.toggle('some', state[id] === 'some'); };
+        b.onclick = () => { state[id] = state[id] === 'all' ? 'none' : 'all'; paint(); };
+        paint(); host.appendChild(b);
+      });
       const acts = el('div', 'acts');
       const c = el('button', 'btn', 'Cancel'); c.onclick = close;
-      const apply = async (add) => {
-        if (!chosen.size) { toast('Pick at least one tag.'); return; }
+      const ok = el('button', 'btn go', 'Save');
+      ok.onclick = async () => {
         close();
-        await S.writeMany('songs', withPartners(rows.map((s) => { const t = new Set(tagsOf(s)); chosen.forEach((x) => (add ? t.add(x) : t.delete(x))); return { id: s.id, data: Object.assign(songData(s), { tags: TAGS.map((x) => x[0]).filter((x) => t.has(x)) }) }; })));
-        toast((add ? 'Tags added to ' : 'Tags removed from ') + rows.length + ' song' + (rows.length === 1 ? '.' : 's.'));
+        const changed = TAGS.map((x) => x[0]).filter((t) => state[t] !== start[t]);
+        if (!changed.length) return;
+        await S.writeMany('songs', withPartners(rows.map((s) => {
+          const t = new Set(tagsOf(s));
+          changed.forEach((x) => (state[x] === 'all' ? t.add(x) : t.delete(x)));
+          return { id: s.id, data: Object.assign(songData(s), { tags: TAGS.map((x) => x[0]).filter((x) => t.has(x)) }) };
+        })));
+        toast('Tags saved for ' + rows.length + ' song' + (rows.length === 1 ? '.' : 's.'));
       };
-      const rm = el('button', 'btn danger', 'Remove'); rm.onclick = () => apply(false);
-      const ad = el('button', 'btn go', 'Add'); ad.onclick = () => apply(true);
-      acts.append(c, rm, ad); box.appendChild(acts);
+      acts.append(c, ok); box.appendChild(acts);
     });
   };
   // Link + : two selected songs are linked to each other; with one selected, pick its other language version
