@@ -1,4 +1,5 @@
 {
+  const APP_VERSION = '25';
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -1230,7 +1231,7 @@
   $('acctBtn').onclick = () => modal((box, close) => {
     const p = S.profile || {};
     box.appendChild(el('h3', '', p.name || 'Account'));
-    box.appendChild(el('p', 'note', (S.email || '') + ' · ' + (S.admin ? 'Admin' : 'Member')));
+    box.appendChild(el('p', 'note', (S.email || '') + ' · ' + (S.admin ? 'Admin' : 'Member') + ' · App version ' + APP_VERSION));
     const acts = el('div', 'acts'); acts.style.justifyContent = 'flex-start';
     if (S.admin) { const t = el('button', 'btn go', 'Team'); t.onclick = () => { close(); openTeam(); }; acts.appendChild(t); }
     const cp = el('button', 'btn', 'Change password'); cp.onclick = () => { close(); changePw(); };
