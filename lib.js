@@ -234,12 +234,16 @@
     ['corito', 'Corito', 'Ritmo'], ['balada', 'Balada', 'Ritmo'], ['vals', 'Vals', 'Ritmo'], ['ranchera', 'Ranchera', 'Ritmo'], ['corrido', 'Corrido', 'Ritmo'], ['huapango', 'Huapango', 'Ritmo'],
     ['cumbia', 'Cumbia', 'Ritmo'], ['merengue', 'Merengue', 'Ritmo'], ['salsa', 'Salsa', 'Ritmo'], ['bolero', 'Bolero', 'Ritmo'], ['marcha', 'Marcha', 'Ritmo'],
     ['country', 'Country', 'Ritmo'], ['gospel', 'Gospel', 'Ritmo'], ['pop', 'Pop', 'Ritmo'], ['rock', 'Rock', 'Ritmo']];
-  const tagName = (t) => (TAGS.find((x) => x[0] === t) || [t, t])[1];
+  // Mayor / Menor come from each song's original key automatically (no need to tag them)
+  const AUTO = [['mayor', 'Mayor', 'Tonalidad (automática)'], ['menor', 'Menor', 'Tonalidad (automática)']];
+  const tagName = (t) => (TAGS.concat(AUTO).find((x) => x[0] === t) || [t, t])[1];
+  const modeTag = (s) => { const p = parseKey(s && s.origKey); return p ? (p.minor ? 'menor' : 'mayor') : ''; };
+  const allTagsOf = (s) => tagsOf(s).concat(modeTag(s) ? [modeTag(s)] : []);
   const tagsOf = (s) => (Array.isArray(s && s.tags) ? s.tags : []);
-  function chipGroup(host, selected, onChange) {
+  function chipGroup(host, selected, onChange, withAuto) {
     host.textContent = ''; host.style.alignItems = 'center';
     let grp = '';
-    TAGS.forEach(([id, name, g]) => {
+    (withAuto ? TAGS.concat(AUTO) : TAGS).forEach(([id, name, g]) => {
       if (g !== grp) { grp = g; const h = el('div', 'taggrp', g); host.appendChild(h); }
       const b = el('button', 'chip', name); b.type = 'button'; b.setAttribute('aria-pressed', String(selected.has(id)));
       b.onclick = () => { selected.has(id) ? selected.delete(id) : selected.add(id); b.setAttribute('aria-pressed', String(selected.has(id))); if (onChange) onChange(); };
@@ -354,7 +358,7 @@
       }
       const main = el('button', 'main');
       const tt = el('span', 't', s.title || 'Untitled');
-      tagsOf(s).forEach((t) => tt.appendChild(el('span', 'tagl', tagName(t))));
+      tagsOf(s).concat(modeTag(s) === 'menor' ? ['menor'] : []).forEach((t) => tt.appendChild(el('span', 'tagl', tagName(t))));
       main.appendChild(tt);
       main.appendChild(el('span', 's', (leader() ? '' : 'Original ' + (s.origKey || '?') + (firstLyric(s.text) ? ' · ' : '')) + firstLyric(s.text).slice(0, 60)));
       main.onclick = () => {
@@ -926,7 +930,7 @@
 
   /* ---------- Pick: random songs by tags (and original key) ---------- */
   const pk = { tags: new Set(), result: [] };
-  function renderPickTags() { chipGroup($('pkTags'), pk.tags); }
+  function renderPickTags() { chipGroup($('pkTags'), pk.tags, null, true); }
   (function fillPickKeys() {
     const sel = $('pkKey'); sel.appendChild(new Option('Any key', ''));
     const g1 = document.createElement('optgroup'); g1.label = 'Major'; const g2 = document.createElement('optgroup'); g2.label = 'Minor';
@@ -936,7 +940,7 @@
   function pickPool() {
     const kv = leader() ? '' : $('pkKey').value;
     return S.songs.filter((s) => {
-      const t = tagsOf(s); if ([...pk.tags].some((x) => !t.includes(x))) return false;
+      const t = allTagsOf(s); if ([...pk.tags].some((x) => !t.includes(x))) return false;
       if (kv) { const p = parseKey(s.origKey); if (!p) return false; const [i, q] = kv.split(':'); if (p.idx !== +i || p.minor !== (q === 'm')) return false; }
       return true;
     });
