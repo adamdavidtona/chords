@@ -1,5 +1,5 @@
 {
-  const APP_VERSION = '28';
+  const APP_VERSION = '29';
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -384,7 +384,7 @@
         const isLab = LABEL.test(line) && !/[,.]\s*\S+\s+\S+\s+\S+/.test(line);
         const ln = el('span', (isLab ? 'lab' : 'ly') + ' ln');
         if (line) fmtText(ln, line, lo, runs); else ln.textContent = ' ';
-        const r = runs.find((x) => x.a && x.e > lo && x.s < lo + line.length); if (r && line) ln.style.textAlign = r.a === 'c' ? 'center' : r.a === 'r' ? 'right' : '';
+        const r = runs.find((x) => x.a && x.e > lo && x.s < lo + line.length); ln.style.textAlign = r && r.a === 'l' ? 'left' : r && r.a === 'r' ? 'right' : 'center';
         frag.appendChild(ln); return;
       }
       if (!plain && CT.isChordLine(line)) {
@@ -658,7 +658,7 @@
     if (op === 'a') { // align whole lines touched by the cursor or selection
       const v = ta.value; const ls = v.lastIndexOf('\n', a - 1) + 1; let le = v.indexOf('\n', b > a && v[b - 1] === '\n' ? b - 1 : b); if (le < 0) le = v.length;
       if (ls === le) { toast('Put the cursor on a line with words first.'); return; }
-      for (let i = ls; i < le; i++) { const c = Object.assign({}, ed.chars[i] || {}); if (val && val !== 'l') c.a = val; else delete c.a; ed.chars[i] = key(c) ? c : null; }
+      for (let i = ls; i < le; i++) { const c = Object.assign({}, ed.chars[i] || {}); if (val && val !== 'c') c.a = val; else delete c.a; ed.chars[i] = key(c) ? c : null; }
       ta.focus(); ta.setSelectionRange(a, b); edPreview(); return;
     }
     if (op !== 'clearall' && a === b) { toast('Select some text first, then tap the button.'); return; }
