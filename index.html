@@ -189,6 +189,12 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
 #pSongs .stick{position:sticky;top:calc(var(--hh,58px) + var(--mh,72px));z-index:4;background:var(--bg);padding-top:2px}
 #pSongs .stick .note{margin-bottom:0;padding-bottom:10px}
 @media(max-width:600px){#pSongs .stick h1{display:none}#pSongs .stick{padding-top:0}}
+.fbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:-4px}
+.fbar button{min-width:40px;min-height:38px;border-radius:9px;border:1px solid var(--line);background:var(--btn);font-size:15px;padding:0 10px}
+.fbar .fsw{min-width:30px;width:30px;height:30px;min-height:30px;border-radius:15px;padding:0}
+.fsep{width:1px;height:26px;background:var(--line);margin:0 2px}
+pre.song .fb{font-weight:700}
+pre.song.nob .fb{font-weight:inherit}
 #printArea{display:none}
 @media print{
   @page{margin:12mm}
@@ -237,17 +243,17 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
     <p class="note" id="count"></p>
     </div>
     <ul class="list" id="songList"></ul>
-    <p class="note" style="margin-top:14px">Need to transpose a PDF or Word file as it is? Use the <a href="viewer/">file viewer</a>. <span style="opacity:.6">· Version 25</span></p>
+    <p class="note" style="margin-top:14px">Need to transpose a PDF or Word file as it is? Use the <a href="viewer/">file viewer</a>. <span style="opacity:.6">· Version 26</span></p>
   </section>
 
   <section id="pPick" hidden>
     <h1>Pick songs</h1>
-    <p class="note">Choose tags and how many songs, and get a random list to play. Handy for intermissions.</p>
+    <p class="note">Choose tags, a key and how many songs, and get a random list to play. Handy for intermissions.</p>
     <div class="pick">
       <div><h3 style="margin-bottom:8px">Tags <span class="note" style="font-weight:400">(songs must have all you pick)</span></h3><div class="chips" id="pkTags"></div></div>
       <div class="row">
         <label>How many<input id="pkN" type="number" min="1" max="50" value="7" style="width:110px"></label>
-        <label class="chordonly">Original key<select id="pkKey"></select></label>
+        <label>Key<select id="pkKey"></select></label>
         <button class="btn go" id="pkGo" type="button">Pick songs</button>
       </div>
       <p class="note" id="pkInfo" style="margin:0"></p>
@@ -299,6 +305,22 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
         <div style="display:grid;gap:6px"><b style="font-size:14px">Other language version</b><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="edLink" type="button" style="max-width:100%;overflow:hidden;text-overflow:ellipsis">None</button><button class="btn" id="edUnlink" type="button" hidden>Unlink</button></div></div>
       </div>
       <p class="note edLyrOnly" hidden style="margin:0">These lyrics are only for Song Leader mode. The chords version of this song stays exactly as it is. Chord lines and alignment spaces were taken out automatically; edit anything you like.</p>
+      <div class="fbar" id="edBar" role="toolbar" aria-label="Formatting">
+        <button type="button" data-f="b" title="Bold" aria-label="Bold"><b>B</b></button>
+        <button type="button" data-f="i" title="Italic" aria-label="Italic"><i>I</i></button>
+        <button type="button" data-f="u" title="Underline" aria-label="Underline"><u>U</u></button>
+        <span class="fsep"></span>
+        <button type="button" data-f="c" data-v="#c0132f" aria-label="Red" class="fsw" style="background:#c0132f"></button>
+        <button type="button" data-f="c" data-v="#1f4fbf" aria-label="Blue" class="fsw" style="background:#1f4fbf"></button>
+        <button type="button" data-f="c" data-v="#1d7a3a" aria-label="Green" class="fsw" style="background:#1d7a3a"></button>
+        <button type="button" data-f="c" data-v="#b8860b" aria-label="Gold" class="fsw" style="background:#b8860b"></button>
+        <button type="button" data-f="c" data-v="#7a2fbf" aria-label="Purple" class="fsw" style="background:#7a2fbf"></button>
+        <button type="button" data-f="c" data-v="" aria-label="Default color" title="Default color" class="fsw" style="background:linear-gradient(135deg,#111 50%,#fff 50%)"></button>
+        <span class="fsep"></span>
+        <button type="button" data-f="clear" title="Remove formatting from the selected text">Clear</button>
+        <button type="button" data-f="clearall" title="Remove all formatting">Clear all</button>
+        <span class="note" style="margin:0 0 0 4px">Select text, then tap a button. See it in the preview.</span>
+      </div>
       <label id="edTextLabel">Paste the song<textarea id="edText" class="paste f-calibri" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="Paste here, chords on their own line above the lyrics."></textarea></label>
       <div class="acts edLyrOnly" hidden style="justify-content:flex-start"><button class="btn" id="edLyrReset" type="button">Reset to automatic lyrics</button></div>
       <p class="note edChordOnly" style="margin:0">Spaces are saved exactly as pasted. Pick the font the song was written in, so the chords land on the same letters as in Word.</p>

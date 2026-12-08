@@ -1,5 +1,5 @@
 {
-  const APP_VERSION = '25';
+  const APP_VERSION = '26';
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -217,7 +217,7 @@
       else toast('That change could not be saved. Try again.');
     }
   };
-  const songData = (s) => ({ title: s.title, origKey: s.origKey, key: s.key || '', spell: s.spell || '', font: s.font || 'calibri', text: s.text, tags: Array.isArray(s.tags) ? s.tags : [], link: s.link || '', lyrics: typeof s.lyrics === 'string' ? s.lyrics : '' });
+  const songData = (s) => ({ title: s.title, origKey: s.origKey, key: s.key || '', spell: s.spell || '', font: s.font || 'calibri', text: s.text, tags: Array.isArray(s.tags) ? s.tags : [], link: s.link || '', lyrics: typeof s.lyrics === 'string' ? s.lyrics : '', fmt: Array.isArray(s.fmt) ? s.fmt : [], lyricsFmt: Array.isArray(s.lyricsFmt) ? s.lyricsFmt : [] });
   const setData = (s) => ({ name: s.name, mode: s.mode || 'chords', items: s.items.map((i) => ({ id: i.id, key: i.key || '', spell: i.spell || '' })) });
 
   function showBanner(t) { $('banner').textContent = t; $('banner').hidden = false; }
@@ -284,6 +284,7 @@
     while (out.length && !out[out.length - 1]) out.pop();
     return out.join('\n');
   }
+  const leaderFmt = (s) => (s && typeof s.lyrics === 'string' && s.lyrics.trim() && Array.isArray(s.lyricsFmt) ? s.lyricsFmt : []);
   const leaderText = (s) => (s && typeof s.lyrics === 'string' && s.lyrics.trim() ? s.lyrics : autoLyrics(s && s.text));
   // Pick one song from the library (for linking)
   function pickSong(title, exclude) {
@@ -336,31 +337,71 @@
 
   /* ---------- song renderer: chords locked to their original spot ---------- */
   const LABEL = /^\s*(intro|verse|verso|estrofa|coro|chorus|pre-?coro|pre-?chorus|puente|bridge|final|outro|interludio|interlude|tag|ending|instrumental|refr[aá]n)\b[^\n]{0,24}$/i;
-  function renderSong(pre, text, n, spell, font, plain) {
+  // Formatting runs: [{s, e, b, i, u, c}] = character offsets in the song text and the style for them
+  function styleEl(x, st) {
+    if (st.b) x.classList.add('fb'); if (st.i) x.style.fontStyle = 'italic';
+    if (st.u) x.style.textDecoration = 'underline'; if (st.c) x.style.color = st.c;
+  }
+  function fmtText(host, line, off, runs) {
+    const segs = runs.filter((r) => r.e > off && r.s < off + line.length);
+    if (!segs.length) { host.textContent = line; return; }
+    const cuts = new Set([0, line.length]);
+    segs.forEach((r) => { cuts.add(Math.max(0, r.s - off)); cuts.add(Math.min(line.length, r.e - off)); });
+    const pts = [...cuts].sort((a, b) => a - b);
+    for (let k = 0; k < pts.length - 1; k++) {
+      const a = pts[k], b = pts[k + 1]; if (a === b) continue;
+      const st = {}; segs.forEach((r) => { if (r.s <= off + a && r.e >= off + b) Object.assign(st, r.b ? { b: 1 } : {}, r.i ? { i: 1 } : {}, r.u ? { u: 1 } : {}, r.c ? { c: r.c } : {}); });
+      if (Object.keys(st).length) { const sp = el('span', null, line.slice(a, b)); styleEl(sp, st); host.appendChild(sp); }
+      else host.appendChild(document.createTextNode(line.slice(a, b)));
+    }
+  }
+  // Keep chords over the same letters when some lyrics are bold (bold letters are wider)
+  function alignChords(pre, toBase, fromBase) {
+    const pairs = [...pre.querySelectorAll('.cl')].filter((c) => c._ly && c._ly.textContent);
+    if (!pairs.length) return;
+    const chars = (ly) => { const out = []; const w = document.createTreeWalker(ly, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) for (let i = 0; i < t.length; i++) out.push([t, i]); return out; };
+    const rect = (c) => { const r = document.createRange(); r.setStart(c[0], c[1]); r.setEnd(c[0], c[1] + 1); return r.getBoundingClientRect(); };
+    pairs.forEach((c) => c.querySelectorAll('.ch').forEach((ch) => { ch.style.transform = ''; }));
+    toBase();
+    const marks = pairs.map((c) => { const cs = chars(c._ly); return [...c.querySelectorAll('.ch')].map((ch) => {
+      const x = ch.getBoundingClientRect().left;
+      for (let i = 0; i < cs.length; i++) { const b = rect(cs[i]); if (x < b.right || i === cs.length - 1) return { ch, cs, i, f: b.width ? Math.max(0, Math.min(1.5, (x - b.left) / b.width)) : 0, past: x >= b.right ? x - b.right : 0 }; }
+      return null; }); });
+    fromBase();
+    const fs = parseFloat(getComputedStyle(pre).fontSize) || 16;
+    marks.forEach((ms) => ms.forEach((m) => { if (!m) return; const b = rect(m.cs[m.i]); const tx = m.past ? b.right + m.past : b.left + m.f * b.width; const d = tx - m.ch.getBoundingClientRect().left; if (Math.abs(d) > 0.3) m.ch.style.transform = 'translateX(' + (d / fs).toFixed(3) + 'em)'; }));
+  }
+  function renderSong(pre, text, n, spell, font, plain, fmt) {
     pre.className = 'song f-' + (font || 'calibri') + (plain ? ' lyr' : '');
     pre.textContent = '';
+    const runs = Array.isArray(fmt) ? fmt : [];
     const frag = document.createDocumentFragment();
-    const chs = []; let prevEl = null;
+    const chs = []; let prevEl = null; let off = 0;
     (text || '').split('\n').forEach((line, i) => {
-      if (i) frag.appendChild(document.createTextNode('\n'));
+      if (i) { frag.appendChild(document.createTextNode('\n')); off += 1; }
+      const lo = off; off += line.length;
       if (!plain && CT.isChordLine(line)) {
         const cl = el('span', 'cl');
         const re = /\S+|\s+/g; let m;
         while ((m = re.exec(line))) {
           const tok = m[0];
-          if (/\S/.test(tok) && CT.isChordToken(tok)) { const c = el('span', 'ch', tok); c.dataset.o = tok; cl.appendChild(c); chs.push(c); }
+          if (/\S/.test(tok) && CT.isChordToken(tok)) {
+            const c = el('span', 'ch', tok); c.dataset.o = tok; cl.appendChild(c); chs.push(c);
+            const r = runs.find((x) => x.s <= lo + m.index && x.e > lo + m.index); if (r) { if (r.c) c.style.color = r.c; if (r.u) c.style.textDecoration = 'underline'; }
+          }
           else cl.appendChild(document.createTextNode(tok));
         }
         frag.appendChild(cl); prevEl = cl;
       } else if (LABEL.test(line) && !/[,.]\s*\S+\s+\S+\s+\S+/.test(line)) {
-        prevEl = frag.appendChild(el('span', 'lab', line));
-      } else { const ly = el('span', 'ly', line); if (prevEl && prevEl.className === 'cl') prevEl._ly = ly; prevEl = frag.appendChild(ly); }
+        const lb = el('span', 'lab'); fmtText(lb, line, lo, runs); prevEl = frag.appendChild(lb);
+      } else { const ly = el('span', 'ly'); fmtText(ly, line, lo, runs); if (prevEl && prevEl.className === 'cl') prevEl._ly = ly; prevEl = frag.appendChild(ly); }
     });
     pre.appendChild(frag);
     // lock each chord to the width of the original chord name (in em, so it scales with the text size)
     const fs = parseFloat(getComputedStyle(pre).fontSize) || 16;
     const ws = chs.map((c) => c.getBoundingClientRect().width);
     chs.forEach((c, k) => { c.style.width = (ws[k] / fs) + 'em'; if (n) c.textContent = CT.transposeToken(c.dataset.o, n, spell); });
+    if (runs.some((r) => r.b) && pre.isConnected) alignChords(pre, () => pre.classList.add('nob'), () => pre.classList.remove('nob'));
     return chs;
   }
   function fitSong(pre, zoom, max) {
@@ -580,6 +621,7 @@
     $('edTitle').value = s ? s.title : '';
     $('edText').value = s ? (ed.lyr ? leaderText(s) : s.text) : '';
     $('edTextLabel').firstChild.textContent = ed.lyr ? 'Lyrics (Song Leader mode only)' : 'Paste the song';
+    edFmtInit(s ? (ed.lyr ? leaderFmt(s) : s.fmt) : []);
     $('edFont').value = s ? (s.font || 'calibri') : (localStorage.getItem('hs.font') || 'calibri');
     const k = s ? s.origKey : '';
     if (k && ![...$('edKey').options].some((o) => o.value === k)) $('edKey').appendChild(new Option(k, k));
@@ -591,10 +633,38 @@
     edPreview();
     setTimeout(() => (s ? $('edText') : $('edTitle')).focus(), 50);
   }
+  // per-character formatting while editing; saved as runs
+  const runsToChars = (runs, len) => { const a = new Array(len).fill(null); (runs || []).forEach((r) => { for (let i = Math.max(0, r.s); i < Math.min(len, r.e); i++) a[i] = Object.assign({}, a[i] || {}, r.b ? { b: 1 } : {}, r.i ? { i: 1 } : {}, r.u ? { u: 1 } : {}, r.c ? { c: r.c } : {}); }); return a; };
+  const key = (o) => (o ? (o.b ? 'b' : '') + (o.i ? 'i' : '') + (o.u ? 'u' : '') + (o.c || '') : '');
+  const charsToRuns = (a) => { const out = []; let i = 0; while (i < a.length) { if (!key(a[i])) { i++; continue; } let j = i; while (j < a.length && key(a[j]) === key(a[i])) j++; out.push(Object.assign({ s: i, e: j }, a[i])); i = j; } return out; };
+  function edFmtInit(runs) { ed.text0 = $('edText').value; ed.chars = runsToChars(runs, ed.text0.length); }
+  function edFmtSync() { // keep formatting attached to the right letters after typing or pasting
+    const t = $('edText').value, o = ed.text0 || ''; if (t === o) return;
+    let p = 0; while (p < t.length && p < o.length && t[p] === o[p]) p++;
+    let q = 0; while (q < t.length - p && q < o.length - p && t[t.length - 1 - q] === o[o.length - 1 - q]) q++;
+    ed.chars = ed.chars.slice(0, p).concat(new Array(t.length - p - q).fill(null), ed.chars.slice(o.length - q));
+    ed.text0 = t;
+  }
+  function edFmt(op, val) {
+    const ta = $('edText'); edFmtSync();
+    const a = ta.selectionStart, b = ta.selectionEnd;
+    if (op !== 'clearall' && a === b) { toast('Select some text first, then tap the button.'); return; }
+    const rng = op === 'clearall' ? [0, ed.chars.length] : [a, b];
+    const has = (k) => { for (let i = rng[0]; i < rng[1]; i++) { if (/\s/.test(ta.value[i])) continue; if (!(ed.chars[i] && ed.chars[i][k])) return false; } return true; };
+    const on = op === 'b' || op === 'i' || op === 'u' ? !has(op) : true;
+    for (let i = rng[0]; i < rng[1]; i++) {
+      const c = Object.assign({}, ed.chars[i] || {});
+      if (op === 'clear' || op === 'clearall') { ed.chars[i] = null; continue; }
+      if (op === 'c') { if (val) c.c = val; else delete c.c; } else if (on) c[op] = 1; else delete c[op];
+      ed.chars[i] = key(c) ? c : null;
+    }
+    ta.focus(); ta.setSelectionRange(a, b); edPreview();
+  }
+  document.querySelectorAll('#edBar [data-f]').forEach((b) => { b.onmousedown = (e) => e.preventDefault(); b.onclick = () => edFmt(b.dataset.f, b.dataset.v); });
   function edPreview() {
     $('edText').className = 'paste f-' + $('edFont').value;
     const pre = $('edPrev');
-    renderSong(pre, $('edText').value.replace(/\r\n?/g, '\n').replace(/ /g, ' '), 0, 'sharp', $('edFont').value, ed.lyr);
+    renderSong(pre, $('edText').value.replace(/\r\n?/g, '\n').replace(/ /g, ' '), 0, 'sharp', $('edFont').value, ed.lyr, (edFmtSync(), charsToRuns(ed.chars || [])));
     fitSong(pre, 1);
     if (!ed.keyTouched && !ed.lyr) {
       const first = CT.keyLabel($('edText').value, 0, 'sharp');
@@ -606,16 +676,17 @@
   $('edFont').addEventListener('change', () => { localStorage.setItem('hs.font', $('edFont').value); edPreview(); });
   $('edKey').addEventListener('change', () => { ed.keyTouched = true; });
   $('edBack').onclick = () => { $('vEdit').hidden = true; };
-  $('edLyrReset').onclick = () => { const s = S.song(ed.id); if (!s) return; $('edText').value = autoLyrics(s.text); ed.lyrReset = true; edPreview(); toast('Back to the automatic lyrics. Tap Save to keep it.'); };
+  $('edLyrReset').onclick = () => { const s = S.song(ed.id); if (!s) return; $('edText').value = autoLyrics(s.text); ed.lyrReset = true; edFmtInit([]); edPreview(); toast('Back to the automatic lyrics. Tap Save to keep it.'); };
   $('edSave').onclick = async () => {
     const title = $('edTitle').value.trim();
     if (ed.lyr) {
       const old = S.song(ed.id); if (!old) return;
       if (!title) { toast('Give the song a title.'); $('edTitle').focus(); return; }
       let lyrics = $('edText').value.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
-      if (ed.lyrReset || lyrics.trim() === autoLyrics(old.text).trim()) lyrics = ''; // same as automatic: keep following the chords version
+      edFmtSync(); const lfmt = charsToRuns(ed.chars);
+      if (!lfmt.length && (ed.lyrReset || lyrics.trim() === autoLyrics(old.text).trim())) lyrics = ''; // same as automatic: keep following the chords version
       ed.lyrReset = false;
-      const data = Object.assign(songData(old), { title, lyrics, tags: TAGS.map((x) => x[0]).filter((x) => ed.tags.has(x)) });
+      const data = Object.assign(songData(old), { title, lyrics, lyricsFmt: lyrics ? lfmt : [], tags: TAGS.map((x) => x[0]).filter((x) => ed.tags.has(x)) });
       $('edSave').disabled = true;
       try {
         await S.write('songs', ed.id, data);
@@ -631,7 +702,8 @@
     if (!text.trim()) { toast('Paste the song first.'); $('edText').focus(); return; }
     if (!origKey) { toast('Choose the song\'s original key.'); $('edKey').focus(); return; }
     const old = ed.id ? S.song(ed.id) : null;
-    const data = { title, origKey, text, font: $('edFont').value, key: old ? old.key || '' : '', spell: old ? old.spell || '' : '', tags: TAGS.map((x) => x[0]).filter((x) => ed.tags.has(x)), link: old ? old.link || '' : '' };
+    edFmtSync();
+    const data = { title, origKey, text, fmt: charsToRuns(ed.chars), lyrics: old ? old.lyrics || '' : '', lyricsFmt: old ? old.lyricsFmt || [] : [], font: $('edFont').value, key: old ? old.key || '' : '', spell: old ? old.spell || '' : '', tags: TAGS.map((x) => x[0]).filter((x) => ed.tags.has(x)), link: old ? old.link || '' : '' };
     if (old && old.origKey !== origKey) { data.key = ''; data.spell = ''; }
     $('edSave').disabled = true;
     try {
@@ -659,7 +731,7 @@
   /* ---------- backup: download every song (and setlist) as one file; Import can read it back ---------- */
   $('bakBtn').onclick = () => {
     const songs = S.songs.slice().sort((a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' }))
-      .map((s) => ({ title: s.title || '', origKey: s.origKey || '', key: s.key || '', spell: s.spell || '', font: s.font || '', tags: tagsOf(s), lyrics: s.lyrics || '', linkTitle: (S.song(s.link) || {}).title || '', text: s.text || '' }));
+      .map((s) => ({ title: s.title || '', origKey: s.origKey || '', key: s.key || '', spell: s.spell || '', font: s.font || '', tags: tagsOf(s), lyrics: s.lyrics || '', fmt: s.fmt || [], lyricsFmt: s.lyricsFmt || [], linkTitle: (S.song(s.link) || {}).title || '', text: s.text || '' }));
     const byId = new Map(S.songs.map((s) => [s.id, s.title]));
     const setlists = S.allSets().map((st) => ({ name: st.name || '', mode: setMode(st), shared: !!st.shared, owner: st.ownerName || '', songs: (st.items || []).map((i) => ({ title: byId.get(i.id) || '(deleted song)', key: i.key || '' })) }));
     const data = { app: 'Half Step', exportedAt: new Date().toISOString(), count: songs.length, songs, setlists };
@@ -678,7 +750,7 @@
     try { rows = JSON.parse(await f.text()); if (!Array.isArray(rows)) rows = rows.songs; } catch (e) { rows = null; }
     if (!Array.isArray(rows)) { toast('That file isn\'t a song import file.'); return; }
     rows = rows.filter((r) => r && typeof r.title === 'string' && typeof r.text === 'string' && r.title.trim() && r.text.trim())
-      .map((r) => ({ title: r.title.trim(), origKey: parseKey(r.origKey || '') ? r.origKey.trim() : 'C', text: r.text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' '), font: r.font || 'arial', key: r.key || '', spell: r.spell || '', tags: Array.isArray(r.tags) ? r.tags.filter((t) => TAGS.some((x) => x[0] === t)) : [], link: '', lyrics: typeof r.lyrics === 'string' ? r.lyrics : '', linkTitle: r.linkTitle || '' }));
+      .map((r) => ({ title: r.title.trim(), origKey: parseKey(r.origKey || '') ? r.origKey.trim() : 'C', text: r.text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' '), font: r.font || 'arial', key: r.key || '', spell: r.spell || '', tags: Array.isArray(r.tags) ? r.tags.filter((t) => TAGS.some((x) => x[0] === t)) : [], link: '', lyrics: typeof r.lyrics === 'string' ? r.lyrics : '', fmt: Array.isArray(r.fmt) ? r.fmt : [], lyricsFmt: Array.isArray(r.lyricsFmt) ? r.lyricsFmt : [], linkTitle: r.linkTitle || '' }));
     if (!rows.length) { toast('No songs found in that file.'); return; }
     const have = new Set(S.songs.map((s) => (s.title || '').trim().toLowerCase()));
     const fresh = rows.filter((r) => !have.has(r.title.toLowerCase()));
@@ -747,7 +819,7 @@
     $('plLang').textContent = other ? langOf(s) + ' → ' + langOf(other) : '+ Link';
     $('plLang').title = other ? 'Switch to ' + other.title : 'Link this song with its other language version';
     const pre = $('plSong');
-    if (leader()) renderSong(pre, leaderText(s), 0, 'sharp', s.font, true); else renderSong(pre, s.text, n, player.spell, s.font);
+    if (leader()) renderSong(pre, leaderText(s), 0, 'sharp', s.font, true, leaderFmt(s)); else renderSong(pre, s.text, n, player.spell, s.font, false, s.fmt);
     fitSong(pre, player.zoom, $('vPlay').classList.contains('bare') ? (leader() ? 44 : 34) : (leader() ? 28 : 22));
     if (reset) $('plBody').scrollTop = 0;
     if (flash) { const sh = $('plSheet'); sh.classList.remove('flash'); void sh.offsetWidth; sh.classList.add('flash'); }
@@ -987,20 +1059,11 @@
   }
   // Bold lyrics or regular chords change letter widths: move each chord so it stays over the same letter as in the normal look
   function realign(pre, st) {
-    const pairs = [...pre.querySelectorAll('.cl')].filter((c) => c._ly && c._ly.firstChild);
-    if (!pairs.length || (st.chordBold && !st.lyricBold)) return;
-    const host = pre.closest('.pstyle');
-    const charX = (ly, x) => { // index and fraction of the lyric letter under x
-      const t = ly.firstChild, r = document.createRange();
-      for (let i = 0; i < t.length; i++) { r.setStart(t, i); r.setEnd(t, i + 1); const b = r.getBoundingClientRect(); if (x < b.right || i === t.length - 1) return { i, f: b.width ? Math.max(0, Math.min(1.5, (x - b.left) / b.width)) : 0, past: x >= b.right ? x - b.right : 0 }; }
-      return null;
-    };
-    const posOf = (ly, p) => { const t = ly.firstChild, r = document.createRange(); r.setStart(t, p.i); r.setEnd(t, p.i + 1); const b = r.getBoundingClientRect(); return p.past ? b.right + p.past : b.left + p.f * b.width; };
+    const host = pre.closest('.pstyle'); if (!host) return;
+    if (st.chordBold && !st.lyricBold && !pre.querySelector('.fb')) return;
     const saved = [host.style.getPropertyValue('--pcw'), host.style.getPropertyValue('--plw')];
-    host.style.setProperty('--pcw', '700'); host.style.setProperty('--plw', '400');
-    const marks = pairs.map((c) => [...c.querySelectorAll('.ch')].map((ch) => ({ ch, p: charX(c._ly, ch.getBoundingClientRect().left) })));
-    host.style.setProperty('--pcw', saved[0]); host.style.setProperty('--plw', saved[1]);
-    pairs.forEach((c, k) => marks[k].forEach((m) => { if (!m.p) return; const d = posOf(c._ly, m.p) - m.ch.getBoundingClientRect().left; m.ch.style.transform = 'translateX(' + d.toFixed(2) + 'px)'; }));
+    alignChords(pre, () => { host.style.setProperty('--pcw', '700'); host.style.setProperty('--plw', '400'); pre.classList.add('nob'); },
+      () => { host.style.setProperty('--pcw', saved[0]); host.style.setProperty('--plw', saved[1]); pre.classList.remove('nob'); });
   }
   function printPage(s, it, st) {
     const b = baseKey(it, s); const n = mod(b.idx - b.o.idx);
@@ -1008,7 +1071,7 @@
     pg.appendChild(el('h2', null, s.title));
     if (!leader() && st.keyLine) pg.appendChild(el('div', 'pk', 'Key ' + keyName(b.idx, b.o.minor, b.spell, b.o.sol) + (n ? ' (original ' + s.origKey + ')' : '')));
     const pre = el('pre'); pg.appendChild(pre);
-    return { pg, pre, render: () => { if (leader()) renderSong(pre, leaderText(s), 0, 'sharp', s.font, true); else renderSong(pre, s.text, n, b.spell, s.font); } };
+    return { pg, pre, render: () => { if (leader()) renderSong(pre, leaderText(s), 0, 'sharp', s.font, true, leaderFmt(s)); else renderSong(pre, s.text, n, b.spell, s.font, false, s.fmt); } };
   }
   function buildPrint(stl, st) {
     let area = $('printArea'); if (area) area.remove();
@@ -1133,16 +1196,16 @@
   const pk = { tags: new Set(), result: [] };
   function renderPickTags() { chipGroup($('pkTags'), pk.tags, null, true); }
   (function fillPickKeys() {
-    const sel = $('pkKey'); sel.appendChild(new Option('Any key', ''));
+    const sel = $('pkKey'); sel.append(new Option('Any key', ''), new Option('Any major key', 'M'), new Option('Any minor key', 'm'));
     const g1 = document.createElement('optgroup'); g1.label = 'Major'; const g2 = document.createElement('optgroup'); g2.label = 'Minor';
     for (let i = 0; i < 12; i++) { g1.appendChild(new Option(bestName(i, false, false), i + ':M')); g2.appendChild(new Option(bestName(i, true, false), i + ':m')); }
     sel.append(g1, g2);
   })();
   function pickPool() {
-    const kv = leader() ? '' : $('pkKey').value;
+    const kv = $('pkKey').value;
     return S.songs.filter((s) => {
       const t = allTagsOf(s); if ([...pk.tags].some((x) => !t.includes(x))) return false;
-      if (kv) { const p = parseKey(s.origKey); if (!p) return false; const [i, q] = kv.split(':'); if (p.idx !== +i || p.minor !== (q === 'm')) return false; }
+      if (kv) { const p = parseKey(s.origKey); if (!p) return false; if (kv === 'M' || kv === 'm') { if (p.minor !== (kv === 'm')) return false; return true; } const [i, q] = kv.split(':'); if (p.idx !== +i || p.minor !== (q === 'm')) return false; }
       return true;
     });
   }
@@ -1150,7 +1213,7 @@
   function doPick() {
     const pool = pickPool(); const n = Math.max(1, Math.min(50, parseInt($('pkN').value, 10) || 7));
     pk.result = shuffle(pool).slice(0, n).map((s) => s.id);
-    $('pkInfo').textContent = pool.length ? pool.length + ' song' + (pool.length === 1 ? '' : 's') + ' match' + (pool.length === 1 ? 'es' : '') + '. ' + (pool.length < n ? 'Only ' + pool.length + ' could be picked.' : 'Picked ' + pk.result.length + ' at random.') : 'No songs match. Try fewer tags' + (leader() ? '.' : ' or another key.');
+    $('pkInfo').textContent = pool.length ? pool.length + ' song' + (pool.length === 1 ? '' : 's') + ' match' + (pool.length === 1 ? 'es' : '') + '. ' + (pool.length < n ? 'Only ' + pool.length + ' could be picked.' : 'Picked ' + pk.result.length + ' at random.') : 'No songs match. Try fewer tags or another key.';
     drawPick();
   }
   function drawPick() {
