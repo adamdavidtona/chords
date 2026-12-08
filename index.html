@@ -22,6 +22,32 @@
   --bg:light-dark(#f3f0ee,#120d0e);--page:light-dark(#ffffff,#1c1517);--ink:light-dark(#1b1416,#efe7e8);
   --mute:light-dark(#6d6265,#a99da0);--line:light-dark(#e3dcdd,#33282b);--cloth:#6b1530;--cloth2:#4f0f23;
   --chord:light-dark(#b0123f,#ff7d9b);--btn:light-dark(#f6eff1,#2a1f22);--on:light-dark(#6b1530,#ff9fb5);--sel:light-dark(#fbe9ee,#3a2229)}
+/* Song Service Leader mode: navy and gold */
+body.leader{--bg:light-dark(#eef1f6,#0a0f1a);--page:light-dark(#ffffff,#121a2b);--ink:light-dark(#0e1626,#e8ecf4);
+  --mute:light-dark(#5b6476,#9aa5ba);--line:light-dark(#d9dfea,#25304a);--cloth:#0d1b3a;--cloth2:#07112a;
+  --chord:light-dark(#9a7b1c,#e3c15a);--btn:light-dark(#f2f4f9,#1a2338);--on:light-dark(#0d1b3a,#e3c15a);--sel:light-dark(#fbf3dc,#2a2a1c);--gold:#d4af37}
+body.leader header.top{box-shadow:inset 0 -3px 0 var(--gold)}
+body.leader .tabs button[aria-selected=true]{background:var(--gold);color:#0d1b3a}
+body.leader .btn.go,body.leader .big{background:var(--cloth);border-color:var(--cloth);box-shadow:inset 0 -2px 0 var(--gold)}
+body.leader pre.song .lab{color:#0d1b3a}
+body.leader .vtop{box-shadow:inset 0 -3px 0 var(--gold)}
+body.leader .modebar button[aria-pressed=true]{background:var(--cloth);color:var(--gold)}
+body.leader .chordonly{display:none!important}
+body:not(.leader) .leaderonly{display:none!important}
+.modebar{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--btn);border:1px solid var(--line);border-radius:14px;padding:4px;margin:0 0 14px}
+.modebar button{min-height:44px;border:0;border-radius:10px;background:transparent;font-weight:700;font-size:15px;color:var(--mute);display:flex;align-items:center;justify-content:center;gap:8px}
+.modebar button[aria-pressed=true]{background:var(--cloth);color:#fff}
+.modebar svg{width:20px;height:20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--btn);font-weight:600;font-size:15px}
+.chip[aria-pressed=true]{background:var(--cloth);border-color:var(--cloth);color:#fff}
+.tagl{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--on);background:var(--sel);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.pick{display:grid;gap:14px;background:var(--page);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.pick h3{margin:0;font-size:15px}
+.pick .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.pick label{display:grid;gap:4px;font-weight:600;font-size:14px}
+.pick select,.pick input{min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.lang{min-height:36px;padding:0 10px;border-radius:18px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:14px;white-space:nowrap}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -92,12 +118,15 @@ pre.song .lab{font-weight:700;color:#4f0f23}
 .key{border:1px solid var(--line);border-radius:14px;background:var(--btn);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px}
 .key b{font-size:24px;line-height:1.05;color:var(--on)}
 .key span{font-size:12px;color:var(--mute);white-space:nowrap}
+body.leader .drow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+body.leader .drow .nav{min-height:58px}
 .drow2{max-width:760px;margin:8px auto 0;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 .drow2 .btn{min-height:40px;font-size:14px;padding:0 12px}
 .strip{display:flex;gap:6px;overflow-x:auto;padding:8px max(10px,env(safe-area-inset-left));background:var(--page);border-top:1px solid var(--line);scrollbar-width:none}
 .strip button{flex:none;min-height:40px;max-width:200px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--btn);font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .strip button[aria-current=true]{background:var(--cloth);color:#fff;border-color:var(--cloth)}
 #vPlay{z-index:12}
+#vEdit{z-index:14}
 .view.bare{background:#fff}
 .view.bare .vtop,.view.bare #plBottom{display:none}
 .view.bare.ctl .vtop{display:flex;position:absolute;top:0;left:0;right:0;z-index:3;box-shadow:0 4px 18px rgba(0,0,0,.25)}
@@ -149,16 +178,21 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
 </head>
 <body>
 <header class="top">
-  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 25V8l14-3v17" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="8" cy="25" rx="4" ry="3" fill="#fff"/><ellipse cx="22" cy="22" rx="4" ry="3" fill="#fff"/></svg><span>Half Step</span></div>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 25V8l14-3v17" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="8" cy="25" rx="4" ry="3" fill="#fff"/><ellipse cx="22" cy="22" rx="4" ry="3" fill="#fff"/></svg><span id="brandName">Half Step</span></div>
   <div class="tabs" role="tablist">
     <button role="tab" id="tabSongs" aria-selected="true">Songs</button>
     <button role="tab" id="tabPerform" aria-selected="false">Perform</button>
+    <button role="tab" id="tabPick" aria-selected="false">Pick</button>
   </div>
   <button class="icon" id="acctBtn" aria-label="Account" hidden style="color:#fff"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 </header>
 
 <main>
   <div id="banner" class="banner" hidden></div>
+  <div class="modebar" role="group" aria-label="Mode">
+    <button type="button" id="modeChords" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="17" cy="16" r="3" fill="currentColor"/></svg>Chords</button>
+    <button type="button" id="modeLeader" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 5.5-1.5 8 0v14c-2.5-1.5-5-1.5-8 0zM20 5c-3-1.5-5.5-1.5-8 0v14c2.5-1.5 5-1.5 8 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Song Leader</button>
+  </div>
   <section id="pSongs">
     <h1>Songs</h1>
     <div class="bar">
@@ -174,6 +208,26 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
     <p class="note" style="margin-top:14px">Need to transpose a PDF or Word file as it is? Use the <a href="viewer/">file viewer</a>.</p>
   </section>
 
+  <section id="pPick" hidden>
+    <h1>Pick songs</h1>
+    <p class="note">Choose tags and how many songs, and get a random list to play. Handy for intermissions.</p>
+    <div class="pick">
+      <div><h3 style="margin-bottom:8px">Tags <span class="note" style="font-weight:400">(songs must have all you pick)</span></h3><div class="chips" id="pkTags"></div></div>
+      <div class="row">
+        <label>How many<input id="pkN" type="number" min="1" max="50" value="7" style="width:110px"></label>
+        <label class="chordonly">Original key<select id="pkKey"></select></label>
+        <button class="btn go" id="pkGo" type="button">Pick songs</button>
+      </div>
+      <p class="note" id="pkInfo" style="margin:0"></p>
+    </div>
+    <ul class="list" id="pkList"></ul>
+    <div class="acts" id="pkActs" hidden style="margin-top:12px;justify-content:flex-start">
+      <button class="btn" id="pkAgain" type="button">Shuffle again</button>
+      <button class="btn" id="pkPlay" type="button">▶ Play now</button>
+      <button class="btn go" id="pkSave" type="button">Send to Perform</button>
+    </div>
+  </section>
+
   <section id="pPerform" hidden>
     <h1>Perform</h1>
     <div class="bar"><button class="btn go" id="newSet" type="button" hidden>+ New setlist</button></div>
@@ -183,7 +237,8 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
 
 <div class="selbar" id="selbar" hidden>
   <b id="selCount">0 selected</b>
-  <button class="btn go" id="selKey" type="button">Set key</button>
+  <button class="btn go chordonly" id="selKey" type="button">Set key</button>
+  <button class="btn" id="selTags" type="button">Tags</button>
   <button class="btn" id="selAdd" type="button">Add to setlist</button>
   <button class="btn danger" id="selDel" type="button">Delete</button>
   <button class="btn" id="selDone" type="button">Done</button>
@@ -205,6 +260,10 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
           <option value="mono">Monospace</option>
         </select></label>
       </div>
+      <div class="row2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+        <div style="display:grid;gap:6px"><b style="font-size:14px">Tags</b><div class="chips" id="edTags"></div></div>
+        <div style="display:grid;gap:6px"><b style="font-size:14px">Other language version</b><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="edLink" type="button" style="max-width:100%;overflow:hidden;text-overflow:ellipsis">None</button><button class="btn" id="edUnlink" type="button" hidden>Unlink</button></div></div>
+      </div>
       <label>Paste the song<textarea id="edText" class="paste f-calibri" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="Paste here, chords on their own line above the lyrics."></textarea></label>
       <p class="note" style="margin:0">Spaces are saved exactly as pasted. Pick the font the song was written in, so the chords land on the same letters as in Word.</p>
       <div class="ptitle">Preview</div>
@@ -219,6 +278,7 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
   <div class="vtop">
     <button class="icon" id="plBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="vtitle" id="plH"></div>
+    <button class="lang" id="plLang" type="button" hidden></button>
     <button class="icon" id="plEdit" aria-label="Edit song" hidden><svg viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
     <button class="icon" id="plFull" aria-label="Full screen"><svg class="on" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="off" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </div>
@@ -228,9 +288,9 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
   <div class="dock">
     <div class="drow">
       <button class="nav" id="plPrev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button class="big" id="plDown" aria-label="Half step down"><svg viewBox="0 0 24 24"><path d="M12 5v14m0 0-6-6m6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button class="key" id="plKey" aria-label="Choose key"><b id="plKeyName">G</b><span id="plKeyOff">Original key</span></button>
-      <button class="big" id="plUp" aria-label="Half step up"><svg viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="big chordonly" id="plDown" aria-label="Half step down"><svg viewBox="0 0 24 24"><path d="M12 5v14m0 0-6-6m6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="key chordonly" id="plKey" aria-label="Choose key"><b id="plKeyName">G</b><span id="plKeyOff">Original key</span></button>
+      <button class="big chordonly" id="plUp" aria-label="Half step up"><svg viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="nav" id="plNext" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     <div class="drow2">
@@ -251,7 +311,7 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
       <label id="setSharedRow" hidden style="display:flex;align-items:center;gap:10px;font-weight:600"><input id="setShared" type="checkbox" style="width:22px;height:22px;min-height:0;accent-color:var(--cloth)"> Share with the team</label></div>
     <div class="bar" style="margin-top:12px"><b style="margin-right:auto" id="setCount"></b><button class="btn" id="setSel" type="button">Select</button><button class="btn" id="setAdd" type="button">+ Add songs</button></div>
     <ul class="list" id="setItems"></ul>
-    <div class="selbar" id="setSelbar" hidden><b id="setSelCount">0 selected</b><button class="btn go" id="setSelKey" type="button">Set key</button><button class="btn danger" id="setSelRemove" type="button">Remove</button><button class="btn" id="setSelDone" type="button">Done</button></div>
+    <div class="selbar" id="setSelbar" hidden><b id="setSelCount">0 selected</b><button class="btn go chordonly" id="setSelKey" type="button">Set key</button><button class="btn danger" id="setSelRemove" type="button">Remove</button><button class="btn" id="setSelDone" type="button">Done</button></div>
     <div class="acts" style="margin-top:16px"><button class="btn danger" id="setDel" type="button">Delete setlist</button></div>
   </div></div>
 </div>

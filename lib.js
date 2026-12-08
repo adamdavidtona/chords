@@ -179,6 +179,13 @@
       this.persistLocal(); this.emit();
       return id;
     },
+    // write many existing documents: rows = [{id, data}]
+    async writeMany(col, rows) {
+      const now = new Date().toISOString();
+      rows = rows.map((r) => ({ id: r.id, data: Object.assign({}, r.data, { updatedAt: now }) }));
+      if (this.mode === 'fb') { try { await this.fb.setMany(col, rows); } catch (e) { this.fail(e); throw e; } return; }
+      for (const r of rows) await this.write(col, r.id, r.data);
+    },
     async remove(col, id) {
       const mi = col === 'setlists' ? this.mySets.findIndex((x) => x.id === id) : -1;
       if (this.mode === 'fb') { try { await this.fb.remove(col, id); } catch (e) { this.fail(e); throw e; } return; }
@@ -196,15 +203,91 @@
       else toast('That change could not be saved. Try again.');
     }
   };
-  const songData = (s) => ({ title: s.title, origKey: s.origKey, key: s.key || '', spell: s.spell || '', font: s.font || 'calibri', text: s.text });
-  const setData = (s) => ({ name: s.name, items: s.items.map((i) => ({ id: i.id, key: i.key || '', spell: i.spell || '' })) });
+  const songData = (s) => ({ title: s.title, origKey: s.origKey, key: s.key || '', spell: s.spell || '', font: s.font || 'calibri', text: s.text, tags: Array.isArray(s.tags) ? s.tags : [], link: s.link || '' });
+  const setData = (s) => ({ name: s.name, mode: s.mode || 'chords', items: s.items.map((i) => ({ id: i.id, key: i.key || '', spell: i.spell || '' })) });
 
   function showBanner(t) { $('banner').textContent = t; $('banner').hidden = false; }
   function hideBanner() { $('banner').hidden = true; }
 
+  /* ---------- modes: Chords, or Song Leader (lyrics only). Same songs, separate setlists. ---------- */
+  const APP = { mode: localStorage.getItem('hs.mode') === 'leader' ? 'leader' : 'chords' };
+  const leader = () => APP.mode === 'leader';
+  const setMode = (st) => st.mode || 'chords';
+  function applyMode() {
+    document.body.classList.toggle('leader', leader());
+    $('modeChords').setAttribute('aria-pressed', String(!leader())); $('modeLeader').setAttribute('aria-pressed', String(leader()));
+    const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = leader() ? '#0d1b3a' : '#6b1530';
+    document.title = leader() ? 'Song Leader' : 'Half Step songs';
+    $('brandName').textContent = leader() ? 'Song Leader' : 'Half Step';
+  }
+  function switchMode(m) {
+    if (APP.mode === m) return;
+    APP.mode = m; try { localStorage.setItem('hs.mode', m); } catch (e) { }
+    if (lib.selecting) $('selDone').onclick();
+    applyMode(); renderSongs(); renderSets(); renderPickTags(); $('pkList').textContent = ''; $('pkActs').hidden = true; $('pkInfo').textContent = '';
+  }
+  $('modeChords').onclick = () => switchMode('chords');
+  $('modeLeader').onclick = () => switchMode('leader');
+
+  /* ---------- tags and language ---------- */
+  const TAGS = [['alabanza', 'Alabanza'], ['adoracion', 'Adoración'], ['corito', 'Corito'], ['instrumental', 'Instrumental']];
+  const tagName = (t) => (TAGS.find((x) => x[0] === t) || [t, t])[1];
+  const tagsOf = (s) => (Array.isArray(s && s.tags) ? s.tags : []);
+  function chipGroup(host, selected, onChange) {
+    host.textContent = '';
+    TAGS.forEach(([id, name]) => {
+      const b = el('button', 'chip', name); b.type = 'button'; b.setAttribute('aria-pressed', String(selected.has(id)));
+      b.onclick = () => { selected.has(id) ? selected.delete(id) : selected.add(id); b.setAttribute('aria-pressed', String(selected.has(id))); if (onChange) onChange(); };
+      host.appendChild(b);
+    });
+  }
+  // Rough guess of the language of a song, for the switch button label
+  function langOf(s) {
+    const t = ' ' + (s.title + ' ' + lyricsOnly(s.text)).toLowerCase().replace(/[^a-záéíóúñü¿¡' ]+/g, ' ') + ' ';
+    if (/[ñ¿¡áéíóú]/.test(t)) return 'ES';
+    const es = (t.match(/ (que|el|la|los|las|mi|tu|de|y|en|con|por|es|señor|dios) /g) || []).length;
+    const en = (t.match(/ (the|and|my|you|your|of|in|is|lord|god|to|i|me|will) /g) || []).length;
+    return es > en ? 'ES' : 'EN';
+  }
+  const lyricsOnly = (text) => (text || '').split('\n').filter((l) => !CT.isChordLine(l)).join('\n');
+  // Pick one song from the library (for linking)
+  function pickSong(title, exclude) {
+    return new Promise((res) => {
+      modal((box, close) => {
+        box.appendChild(el('h3', '', title));
+        const q = el('input', 'search'); q.type = 'search'; q.placeholder = 'Search songs'; box.appendChild(q);
+        const ul = el('ul', 'list'); ul.style.maxHeight = '55vh'; ul.style.overflow = 'auto'; box.appendChild(ul);
+        const draw = () => {
+          ul.textContent = ''; const s0 = q.value.trim().toLowerCase();
+          S.songs.filter((s) => s.id !== exclude && (!s0 || (s.title || '').toLowerCase().includes(s0) || (s.text || '').toLowerCase().includes(s0)))
+            .sort((a, b) => (a.title || '').localeCompare(b.title || '')).slice(0, 200).forEach((s) => {
+              const li = el('li'); const m = el('button', 'main'); m.appendChild(el('span', 't', s.title));
+              const other = s.link && S.song(s.link);
+              m.appendChild(el('span', 's', firstLyric(s.text).slice(0, 60) + (other ? ' · linked to ' + other.title : '')));
+              m.onclick = () => { close(); res(s); }; li.appendChild(m); ul.appendChild(li);
+            });
+          if (!ul.children.length) ul.appendChild(el('li', 'empty', 'No songs found.'));
+        };
+        q.addEventListener('input', draw); draw(); setTimeout(() => q.focus(), 50);
+        const a = el('div', 'acts'); const c = el('button', 'btn', 'Cancel'); c.onclick = () => { close(); res(null); }; a.appendChild(c); box.appendChild(a);
+      });
+    });
+  }
+  // Link two songs as language versions of each other (b = null to unlink a). Old partners are unlinked.
+  async function linkSongs(a, b) {
+    const rows = [];
+    const put = (s, link) => { const r = rows.find((x) => x.id === s.id); if (r) r.data.link = link; else rows.push({ id: s.id, data: Object.assign(songData(s), { link }) }); };
+    if (a.link && S.song(a.link)) put(S.song(a.link), '');
+    if (b && b.link && S.song(b.link)) put(S.song(b.link), '');
+    put(a, b ? b.id : '');
+    if (b) put(b, a.id);
+    await S.writeMany('songs', rows);
+  }
+
   /* ---------- song renderer: chords locked to their original spot ---------- */
   const LABEL = /^\s*(intro|verse|verso|estrofa|coro|chorus|pre-?coro|pre-?chorus|puente|bridge|final|outro|interludio|interlude|tag|ending|instrumental|refr[aá]n)\b[^\n]{0,24}$/i;
   function renderSong(pre, text, n, spell, font) {
+    if (leader()) text = lyricsOnly(text);
     pre.className = 'song f-' + (font || 'calibri');
     pre.textContent = '';
     const frag = document.createDocumentFragment();
@@ -245,9 +328,9 @@
     const q = $('q').value.trim().toLowerCase();
     const list = S.songs.slice().sort((a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' }));
     if (!q) return list;
-    return list.filter((s) => (s.title || '').toLowerCase().includes(q) || (s.text || '').toLowerCase().includes(q));
+    return list.filter((s) => (s.title || '').toLowerCase().includes(q) || (s.text || '').toLowerCase().includes(q) || tagsOf(s).some((t) => tagName(t).toLowerCase().includes(q)));
   }
-  const firstLyric = (t) => ((t || '').split('\n').find((l) => l.trim() && !CT.isChordLine(l) && !LABEL.test(l)) || '').trim();
+  const firstLyric = (t) => ((t || '').split('\n').find((l) => l.trim() && !/^\s*\d+[.)]?\s*$/.test(l) && !CT.isChordLine(l) && !LABEL.test(l)) || '').trim();
   const curKeyOf = (s) => s.key || s.origKey || '';
   function renderSongs() {
     const list = filtered();
@@ -265,13 +348,16 @@
         li.appendChild(cb); if (cb.checked) li.classList.add('on');
       }
       const main = el('button', 'main');
-      main.appendChild(el('span', 't', s.title || 'Untitled'));
-      main.appendChild(el('span', 's', 'Original ' + (s.origKey || '?') + (firstLyric(s.text) ? ' · ' + firstLyric(s.text).slice(0, 60) : '')));
+      const tt = el('span', 't', s.title || 'Untitled');
+      tagsOf(s).forEach((t) => tt.appendChild(el('span', 'tagl', tagName(t))));
+      main.appendChild(tt);
+      main.appendChild(el('span', 's', (leader() ? '' : 'Original ' + (s.origKey || '?') + (firstLyric(s.text) ? ' · ' : '')) + firstLyric(s.text).slice(0, 60)));
       main.onclick = () => {
         if (lib.selecting) { const cb = li.querySelector('input'); cb.checked = !cb.checked; cb.onchange(); return; }
         openPlayer(list.map((x) => ({ id: x.id })), i, { kind: 'song' });
       };
       li.appendChild(main);
+      if (leader()) { ul.appendChild(li); return; }
       const kb = el('span', 'keyb', curKeyOf(s)); kb.style.display = 'inline-flex'; kb.style.alignItems = 'center'; kb.style.justifyContent = 'center';
       kb.title = s.key && s.key !== s.origKey ? 'Set to ' + s.key + ' (original ' + s.origKey + ')' : 'Original key';
       li.appendChild(kb);
@@ -281,7 +367,7 @@
   function updateSelbar() {
     $('selbar').hidden = !lib.selecting;
     $('selCount').textContent = lib.sel.size + ' selected';
-    ['selKey', 'selAdd', 'selDel'].forEach((id) => { $(id).disabled = !lib.sel.size; });
+    ['selKey', 'selAdd', 'selDel', 'selTags'].forEach((id) => { $(id).disabled = !lib.sel.size; });
   }
   $('q').addEventListener('input', renderSongs);
   $('selBtn').onclick = () => { lib.selecting = !lib.selecting; lib.sel.clear(); $('selBtn').textContent = lib.selecting ? 'Cancel' : 'Select'; renderSongs(); updateSelbar(); };
@@ -302,7 +388,30 @@
   }
   $('selKey').onclick = async () => {
     const rows = [...lib.sel].map((id) => S.song(id)).filter(Boolean);
-    await setKeyFor(rows, async (s, r) => { await S.write('songs', s.id, Object.assign(songData(s), keyFields(s, r))); });
+    const r = await pickKey({ title: 'Set key for ' + rows.length + ' song' + (rows.length === 1 ? '' : 's'), help: 'Each song is moved to this key from its original key. Minor songs go to the minor of the same note.', minor: false, sol: false, allowOriginal: true });
+    if (!r) return;
+    await S.writeMany('songs', rows.map((s) => ({ id: s.id, data: Object.assign(songData(s), keyFields(s, r)) })));
+    toast(r.original ? 'Back to original keys.' : 'Done. ' + rows.length + ' song' + (rows.length === 1 ? ' is' : 's are') + ' now in ' + bestName(r.idx, false, false) + '.');
+  };
+  $('selTags').onclick = () => {
+    const rows = [...lib.sel].map((id) => S.song(id)).filter(Boolean);
+    const chosen = new Set();
+    modal((box, close) => {
+      box.appendChild(el('h3', '', 'Tags for ' + rows.length + ' song' + (rows.length === 1 ? '' : 's')));
+      box.appendChild(el('p', 'note', 'Pick tags, then add them to the selected songs or remove them.'));
+      const host = el('div', 'chips'); box.appendChild(host); chipGroup(host, chosen);
+      const acts = el('div', 'acts');
+      const c = el('button', 'btn', 'Cancel'); c.onclick = close;
+      const apply = async (add) => {
+        if (!chosen.size) { toast('Pick at least one tag.'); return; }
+        close();
+        await S.writeMany('songs', rows.map((s) => { const t = new Set(tagsOf(s)); chosen.forEach((x) => (add ? t.add(x) : t.delete(x))); return { id: s.id, data: Object.assign(songData(s), { tags: TAGS.map((x) => x[0]).filter((x) => t.has(x)) }) }; }));
+        toast((add ? 'Tags added to ' : 'Tags removed from ') + rows.length + ' song' + (rows.length === 1 ? '.' : 's.'));
+      };
+      const rm = el('button', 'btn danger', 'Remove'); rm.onclick = () => apply(false);
+      const ad = el('button', 'btn go', 'Add'); ad.onclick = () => apply(true);
+      acts.append(c, rm, ad); box.appendChild(acts);
+    });
   };
   $('selDel').onclick = async () => {
     const n = lib.sel.size;
@@ -320,11 +429,11 @@
         close();
         const items = (st ? st.items.slice() : []).concat(ids.filter((id) => !st || !st.items.some((i) => i.id === id)).map((id) => ({ id })));
         const name = st ? st.name : 'New setlist';
-        const id = await S.write('setlists', st ? st.id : null, setData({ name, items }), { local: !st && !S.admin });
+        const id = await S.write('setlists', st ? st.id : null, setData({ name, items, mode: st ? setMode(st) : APP.mode }), { local: !st && !S.admin });
         toast('Added to ' + name + '.');
         if (!st) openSetEditor(id);
       };
-      S.allSets().filter((st) => S.canEditSet(st)).forEach((st) => { const li = el('li'); const b = el('button', 'main'); b.appendChild(el('span', 't', st.name || 'Setlist')); b.appendChild(el('span', 's', st.items.length + ' songs')); b.onclick = () => add(st); li.appendChild(b); ul.appendChild(li); });
+      S.allSets().filter((st) => S.canEditSet(st) && setMode(st) === APP.mode).forEach((st) => { const li = el('li'); const b = el('button', 'main'); b.appendChild(el('span', 't', st.name || 'Setlist')); b.appendChild(el('span', 's', st.items.length + ' songs')); b.onclick = () => add(st); li.appendChild(b); ul.appendChild(li); });
       const li = el('li'); const b = el('button', 'main'); b.appendChild(el('span', 't', '+ New setlist')); b.onclick = () => add(null); li.appendChild(b); ul.appendChild(li);
       box.appendChild(ul);
       const c = el('button', 'btn', 'Cancel'); c.onclick = close; const a = el('div', 'acts'); a.appendChild(c); box.appendChild(a);
@@ -332,7 +441,14 @@
   };
 
   /* ---------- editor ---------- */
-  const ed = { id: null, keyTouched: false };
+  const ed = { id: null, keyTouched: false, tags: new Set(), link: '' };
+  function drawEdLink() {
+    const o = ed.link && S.song(ed.link);
+    $('edLink').textContent = o ? o.title : 'Choose song…';
+    $('edUnlink').hidden = !o;
+  }
+  $('edLink').onclick = async () => { const s = await pickSong('Other language version', ed.id); if (s) { ed.link = s.id; drawEdLink(); } };
+  $('edUnlink').onclick = () => { ed.link = ''; drawEdLink(); };
   (function fillKeys() {
     const sel = $('edKey');
     sel.appendChild(new Option('Choose…', ''));
@@ -352,6 +468,8 @@
     if (k && ![...$('edKey').options].some((o) => o.value === k)) $('edKey').appendChild(new Option(k, k));
     $('edKey').value = k;
     $('edDel').hidden = !s;
+    ed.tags = new Set(tagsOf(s)); chipGroup($('edTags'), ed.tags);
+    ed.link = (s && s.link && S.song(s.link)) ? s.link : ''; drawEdLink();
     $('vEdit').hidden = false;
     edPreview();
     setTimeout(() => (s ? $('edText') : $('edTitle')).focus(), 50);
@@ -379,11 +497,13 @@
     if (!text.trim()) { toast('Paste the song first.'); $('edText').focus(); return; }
     if (!origKey) { toast('Choose the song\'s original key.'); $('edKey').focus(); return; }
     const old = ed.id ? S.song(ed.id) : null;
-    const data = { title, origKey, text, font: $('edFont').value, key: old ? old.key || '' : '', spell: old ? old.spell || '' : '' };
+    const data = { title, origKey, text, font: $('edFont').value, key: old ? old.key || '' : '', spell: old ? old.spell || '' : '', tags: TAGS.map((x) => x[0]).filter((x) => ed.tags.has(x)), link: old ? old.link || '' : '' };
     if (old && old.origKey !== origKey) { data.key = ''; data.spell = ''; }
     $('edSave').disabled = true;
     try {
       const id = await S.write('songs', ed.id, data);
+      const me = S.song(id) || Object.assign({ id }, data);
+      if ((me.link || '') !== ed.link) await linkSongs(Object.assign({}, me, data, { id }), ed.link ? S.song(ed.link) : null);
       $('vEdit').hidden = true;
       toast('Saved.');
       if (player.open) { const e = player.list[player.idx]; if (e && e.id === id) showSong(true); }
@@ -392,7 +512,9 @@
   $('edDel').onclick = async () => {
     if (!(await confirmBox('Delete this song?', 'It is removed from the database and from every setlist. This can\'t be undone.', 'Delete'))) return;
     const id = ed.id;
+    const partner = S.songs.find((x) => x.link === id);
     await S.remove('songs', id);
+    if (partner) await S.write('songs', partner.id, Object.assign(songData(partner), { link: '' }));
     for (const st of S.allSets()) if (st.items.some((i) => i.id === id)) await S.write('setlists', st.id, setData(Object.assign({}, st, { items: st.items.filter((i) => i.id !== id) })));
     $('vEdit').hidden = true;
     if (player.open) closePlayer();
@@ -402,9 +524,9 @@
   /* ---------- backup: download every song (and setlist) as one file; Import can read it back ---------- */
   $('bakBtn').onclick = () => {
     const songs = S.songs.slice().sort((a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' }))
-      .map((s) => ({ title: s.title || '', origKey: s.origKey || '', key: s.key || '', spell: s.spell || '', font: s.font || '', text: s.text || '' }));
+      .map((s) => ({ title: s.title || '', origKey: s.origKey || '', key: s.key || '', spell: s.spell || '', font: s.font || '', tags: tagsOf(s), linkTitle: (S.song(s.link) || {}).title || '', text: s.text || '' }));
     const byId = new Map(S.songs.map((s) => [s.id, s.title]));
-    const setlists = S.allSets().map((st) => ({ name: st.name || '', shared: !!st.shared, owner: st.ownerName || '', songs: (st.items || []).map((i) => ({ title: byId.get(i.id) || '(deleted song)', key: i.key || '' })) }));
+    const setlists = S.allSets().map((st) => ({ name: st.name || '', mode: setMode(st), shared: !!st.shared, owner: st.ownerName || '', songs: (st.items || []).map((i) => ({ title: byId.get(i.id) || '(deleted song)', key: i.key || '' })) }));
     const data = { app: 'Half Step', exportedAt: new Date().toISOString(), count: songs.length, songs, setlists };
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
@@ -421,7 +543,7 @@
     try { rows = JSON.parse(await f.text()); if (!Array.isArray(rows)) rows = rows.songs; } catch (e) { rows = null; }
     if (!Array.isArray(rows)) { toast('That file isn\'t a song import file.'); return; }
     rows = rows.filter((r) => r && typeof r.title === 'string' && typeof r.text === 'string' && r.title.trim() && r.text.trim())
-      .map((r) => ({ title: r.title.trim(), origKey: parseKey(r.origKey || '') ? r.origKey.trim() : 'C', text: r.text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' '), font: r.font || 'arial', key: r.key || '', spell: r.spell || '' }));
+      .map((r) => ({ title: r.title.trim(), origKey: parseKey(r.origKey || '') ? r.origKey.trim() : 'C', text: r.text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' '), font: r.font || 'arial', key: r.key || '', spell: r.spell || '', tags: Array.isArray(r.tags) ? r.tags.filter((t) => TAGS.some((x) => x[0] === t)) : [], link: '', linkTitle: r.linkTitle || '' }));
     if (!rows.length) { toast('No songs found in that file.'); return; }
     const have = new Set(S.songs.map((s) => (s.title || '').trim().toLowerCase()));
     const fresh = rows.filter((r) => !have.has(r.title.toLowerCase()));
@@ -432,8 +554,18 @@
     $('impBtn').disabled = true;
     try {
       const now = new Date().toISOString();
-      if (S.mode === 'fb') await S.fb.writeMany('songs', fresh.map((r) => Object.assign({ updatedAt: now }, r)), (n) => toast('Importing… ' + n + ' of ' + fresh.length));
-      else for (let i = 0; i < fresh.length; i++) { await S.write('songs', null, fresh[i]); if (i % 20 === 19) toast('Importing… ' + (i + 1) + ' of ' + fresh.length); }
+      const strip = (r) => { const o = Object.assign({}, r); delete o.linkTitle; return o; };
+      if (S.mode === 'fb') await S.fb.writeMany('songs', fresh.map((r) => Object.assign({ updatedAt: now }, strip(r))), (n) => toast('Importing… ' + n + ' of ' + fresh.length));
+      else for (let i = 0; i < fresh.length; i++) { await S.write('songs', null, strip(fresh[i])); if (i % 20 === 19) toast('Importing… ' + (i + 1) + ' of ' + fresh.length); }
+      // restore language links saved in a backup (by title)
+      const pairs = fresh.filter((r) => r.linkTitle);
+      if (pairs.length) {
+        await new Promise((r) => setTimeout(r, 800));
+        const byT = (t) => S.songs.find((s) => (s.title || '').trim().toLowerCase() === t.trim().toLowerCase());
+        const rows = []; const seen = new Set();
+        pairs.forEach((r) => { const a = byT(r.title), b = byT(r.linkTitle); if (a && b && !seen.has(a.id) && !seen.has(b.id)) { seen.add(a.id); seen.add(b.id); rows.push({ id: a.id, data: Object.assign(songData(a), { link: b.id }) }, { id: b.id, data: Object.assign(songData(b), { link: a.id }) }); } });
+        if (rows.length) await S.writeMany('songs', rows);
+      }
       toast('Imported ' + fresh.length + ' song' + (fresh.length === 1 ? '' : 's') + '.');
     } catch (e) { toast('The import stopped: ' + (e && e.message ? e.message : e)); }
     finally { $('impBtn').disabled = false; }
@@ -473,17 +605,22 @@
     const n = mod(player.to - b.o.idx);
     $('plH').textContent = player.ctx.kind === 'set' ? (player.ctx.name || 'Setlist') + ' · ' + (player.idx + 1) + ' of ' + player.list.length : s.title;
     $('plTitle').textContent = s.title;
-    $('plSub').textContent = 'Original key ' + s.origKey + (n ? ' · now in ' + keyName(player.to, b.o.minor, player.spell, b.o.sol) : '');
+    $('plSub').textContent = leader() ? '' : 'Original key ' + s.origKey + (n ? ' · now in ' + keyName(player.to, b.o.minor, player.spell, b.o.sol) : '');
+    $('plSub').hidden = leader();
+    const other = s.link && S.song(s.link);
+    $('plLang').hidden = !(other || S.admin);
+    $('plLang').textContent = other ? langOf(s) + ' → ' + langOf(other) : '+ Link';
+    $('plLang').title = other ? 'Switch to ' + other.title : 'Link this song with its other language version';
     const pre = $('plSong');
     renderSong(pre, s.text, n, player.spell, s.font);
-    fitSong(pre, player.zoom, $('vPlay').classList.contains('bare') ? 34 : 22);
+    fitSong(pre, player.zoom, $('vPlay').classList.contains('bare') ? (leader() ? 44 : 34) : (leader() ? 28 : 22));
     if (reset) $('plBody').scrollTop = 0;
     if (flash) { const sh = $('plSheet'); sh.classList.remove('flash'); void sh.offsetWidth; sh.classList.add('flash'); }
     $('plKeyName').textContent = keyName(player.to, b.o.minor, player.spell, b.o.sol);
     $('plKeyOff').textContent = player.to === b.o.idx ? 'Original key' : (player.to === b.idx ? (player.ctx.kind === 'set' ? 'Setlist key' : 'Saved key') : 'Tap for keys');
     $('plPrev').disabled = player.idx === 0; $('plNext').disabled = player.idx >= player.list.length - 1;
     const canSave = player.ctx.kind === 'set' ? S.canEditSet(S.set(player.ctx.id)) : S.admin;
-    $('plSaveKey').hidden = !(canSave && (player.to !== b.idx));
+    $('plSaveKey').hidden = leader() || !(canSave && (player.to !== b.idx));
     $('plSaveKey').textContent = player.ctx.kind === 'set' ? 'Save key for this setlist' : 'Save as this song\'s key';
     $('plEdit').hidden = !S.admin;
     renderStrip();
@@ -500,13 +637,25 @@
       if (i === player.idx) setTimeout(() => b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }), 0);
     });
   }
-  function step(d) { if (!curSong()) return; player.to = mod(player.to + d); player.spell = d > 0 ? 'sharp' : 'flat'; showSong(false, true); }
+  function step(d) { if (!curSong() || leader()) return; player.to = mod(player.to + d); player.spell = d > 0 ? 'sharp' : 'flat'; showSong(false, true); }
   function go(d) { const i = player.idx + d; if (i < 0 || i >= player.list.length) return; player.idx = i; showSong(true); }
   $('plUp').onclick = () => step(1);
   $('plDown').onclick = () => step(-1);
   $('plPrev').onclick = () => go(-1);
   $('plNext').onclick = () => go(1);
   $('plBack').onclick = closePlayer;
+  $('plLang').onclick = async (e) => {
+    e.stopPropagation();
+    const s = curSong(); if (!s) return;
+    let other = s.link && S.song(s.link);
+    if (!other) {
+      if (!S.admin) return;
+      const pick = await pickSong('Other language version of ' + s.title, s.id); if (!pick) return;
+      await linkSongs(s, pick); toast('Linked with ' + pick.title + '.'); return;
+    }
+    player.list[player.idx] = { id: other.id }; // view the other version here (setlist keys are per song, so use its own key)
+    showSong(true, true);
+  };
   $('plEdit').onclick = () => { const s = curSong(); if (s) openEditor(s.id); };
   $('plKey').onclick = async () => {
     const s = curSong(); if (!s) return;
@@ -574,8 +723,8 @@
   /* ---------- Perform: setlists ---------- */
   function renderSets() {
     const ul = $('setList'); ul.textContent = '';
-    const sets = S.allSets().slice().sort((a, b) => (a.local === b.local ? 0 : a.local ? 1 : -1) || (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-    if (!sets.length) { const li = el('li'); li.style.justifyContent = 'center'; li.appendChild(el('div', 'empty', 'No setlists yet. Tap + New setlist, or select songs on the Songs page and add them.')); ul.appendChild(li); return; }
+    const sets = S.allSets().filter((st) => setMode(st) === APP.mode).slice().sort((a, b) => (a.local === b.local ? 0 : a.local ? 1 : -1) || (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+    if (!sets.length) { const li = el('li'); li.style.justifyContent = 'center'; li.appendChild(el('div', 'empty', (leader() ? 'No Song Leader setlists yet. ' : 'No setlists yet. ') + 'Tap + New setlist, or select songs on the Songs page and add them.')); ul.appendChild(li); return; }
     sets.forEach((st) => {
       const li = el('li');
       const main = el('button', 'main');
@@ -592,7 +741,7 @@
     const st = S.set(id); if (!st || !st.items.length) return;
     openPlayer(st.items.map((i) => ({ id: i.id, key: i.key, spell: i.spell })), idx, { kind: 'set', id, name: st.name });
   }
-  $('newSet').onclick = async () => { const id = await S.write('setlists', null, { name: S.admin ? 'New setlist' : 'My setlist', items: [] }, { local: !S.admin }); openSetEditor(id); };
+  $('newSet').onclick = async () => { const id = await S.write('setlists', null, { name: S.admin ? 'New setlist' : 'My setlist', mode: APP.mode, items: [] }, { local: !S.admin }); openSetEditor(id); };
 
   const se = { id: null, selecting: false, sel: new Set() };
   function openSetEditor(id) { se.id = id; se.selecting = false; se.sel.clear(); $('vSet').hidden = false; renderSetEditor(); }
@@ -631,10 +780,10 @@
       }
       const main = el('button', 'main');
       main.appendChild(el('span', 't', (i + 1) + '. ' + (s ? s.title : 'Missing song')));
-      main.appendChild(el('span', 's', s ? 'Original ' + s.origKey : 'This song was deleted'));
+      main.appendChild(el('span', 's', s ? (leader() ? firstLyric(s.text).slice(0, 60) : 'Original ' + s.origKey) : 'This song was deleted'));
       main.onclick = () => playSet(st.id, i);
       li.appendChild(main);
-      if (s) {
+      if (s && !leader()) {
         const b = baseKey(it, s);
         const kb = el('button', 'keyb', keyName(b.idx, b.o.minor, b.spell, b.o.sol));
         kb.setAttribute('aria-label', 'Key for ' + s.title);
@@ -705,11 +854,11 @@
       const b = baseKey(it, s); const n = mod(b.idx - b.o.idx);
       const pg = el('div', 'pp');
       pg.appendChild(el('h2', null, s.title));
-      pg.appendChild(el('div', 'pk', 'Key ' + keyName(b.idx, b.o.minor, b.spell, b.o.sol) + (n ? ' (original ' + s.origKey + ')' : '')));
+      if (!leader()) pg.appendChild(el('div', 'pk', 'Key ' + keyName(b.idx, b.o.minor, b.spell, b.o.sol) + (n ? ' (original ' + s.origKey + ')' : '')));
       const pre = el('pre'); meas.appendChild(pre); pre.style.fontSize = '16px';
       renderSong(pre, s.text, n, b.spell, s.font);
       const w = pre.scrollWidth, h = pre.scrollHeight;
-      const fs = Math.max(8, Math.min(20, 16 * W / w, 16 * (H - 60) / h));
+      const fs = Math.max(8, Math.min(leader() ? 24 : 20, 16 * W / w, 16 * (H - 60) / h));
       pre.style.fontSize = fs.toFixed(2) + 'px';
       pg.appendChild(pre); area.appendChild(pg);
     });
@@ -754,7 +903,7 @@
           const li = el('li'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = pick.has(s.id);
           const already = st.items.some((i) => i.id === s.id);
           cb.onchange = () => { cb.checked ? pick.add(s.id) : pick.delete(s.id); go.textContent = 'Add ' + pick.size; li.classList.toggle('on', cb.checked); };
-          const m = el('button', 'main'); m.appendChild(el('span', 't', s.title)); m.appendChild(el('span', 's', 'Original ' + s.origKey + (already ? ' · already in this setlist' : '')));
+          const m = el('button', 'main'); m.appendChild(el('span', 't', s.title)); m.appendChild(el('span', 's', (leader() ? firstLyric(s.text).slice(0, 50) : 'Original ' + s.origKey) + (already ? ' · already in this setlist' : '')));
           m.onclick = () => { cb.checked = !cb.checked; cb.onchange(); };
           li.append(cb, m); ul.appendChild(li);
         });
@@ -768,6 +917,54 @@
       acts.append(c, go); box.appendChild(acts);
       draw();
     });
+  };
+
+  /* ---------- Pick: random songs by tags (and original key) ---------- */
+  const pk = { tags: new Set(), result: [] };
+  function renderPickTags() { chipGroup($('pkTags'), pk.tags); }
+  (function fillPickKeys() {
+    const sel = $('pkKey'); sel.appendChild(new Option('Any key', ''));
+    const g1 = document.createElement('optgroup'); g1.label = 'Major'; const g2 = document.createElement('optgroup'); g2.label = 'Minor';
+    for (let i = 0; i < 12; i++) { g1.appendChild(new Option(bestName(i, false, false), i + ':M')); g2.appendChild(new Option(bestName(i, true, false), i + ':m')); }
+    sel.append(g1, g2);
+  })();
+  function pickPool() {
+    const kv = leader() ? '' : $('pkKey').value;
+    return S.songs.filter((s) => {
+      const t = tagsOf(s); if ([...pk.tags].some((x) => !t.includes(x))) return false;
+      if (kv) { const p = parseKey(s.origKey); if (!p) return false; const [i, q] = kv.split(':'); if (p.idx !== +i || p.minor !== (q === 'm')) return false; }
+      return true;
+    });
+  }
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  function doPick() {
+    const pool = pickPool(); const n = Math.max(1, Math.min(50, parseInt($('pkN').value, 10) || 7));
+    pk.result = shuffle(pool).slice(0, n).map((s) => s.id);
+    $('pkInfo').textContent = pool.length ? pool.length + ' song' + (pool.length === 1 ? '' : 's') + ' match' + (pool.length === 1 ? 'es' : '') + '. ' + (pool.length < n ? 'Only ' + pool.length + ' could be picked.' : 'Picked ' + pk.result.length + ' at random.') : 'No songs match. Try fewer tags' + (leader() ? '.' : ' or another key.');
+    drawPick();
+  }
+  function drawPick() {
+    const ul = $('pkList'); ul.textContent = '';
+    $('pkActs').hidden = !pk.result.length;
+    pk.result.forEach((id, i) => {
+      const s = S.song(id); if (!s) return;
+      const li = el('li'); const m = el('button', 'main');
+      const tt = el('span', 't', (i + 1) + '. ' + s.title); tagsOf(s).forEach((t) => tt.appendChild(el('span', 'tagl', tagName(t)))); m.appendChild(tt);
+      m.appendChild(el('span', 's', (leader() ? '' : 'Original ' + s.origKey + ' · ') + firstLyric(s.text).slice(0, 50)));
+      m.onclick = () => openPlayer(pk.result.map((x) => ({ id: x })), i, { kind: 'song' });
+      const sw = el('button', 'btn', 'Swap'); sw.title = 'Replace with another random song';
+      sw.onclick = () => { const rest = pickPool().filter((x) => !pk.result.includes(x.id)); if (!rest.length) { toast('No other songs match.'); return; } pk.result[i] = rest[Math.floor(Math.random() * rest.length)].id; drawPick(); };
+      li.append(m, sw); ul.appendChild(li);
+    });
+  }
+  $('pkGo').onclick = doPick; $('pkAgain').onclick = doPick;
+  $('pkPlay').onclick = () => { if (pk.result.length) openPlayer(pk.result.map((x) => ({ id: x })), 0, { kind: 'song' }); };
+  $('pkSave').onclick = async () => {
+    if (!pk.result.length) return;
+    const tags = [...pk.tags].map(tagName).join(' + ');
+    const d = new Date(); const name = (tags || 'Picked') + ' · ' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const id = await S.write('setlists', null, setData({ name, mode: APP.mode, items: pk.result.map((x) => ({ id: x })) }), { local: !S.admin });
+    tab('perform'); openSetEditor(id); toast('Saved to Perform as "' + name + '".');
   };
 
   /* ---------- logins and team (website version) ---------- */
@@ -894,16 +1091,18 @@
   function tab(which) {
     $('tabSongs').setAttribute('aria-selected', String(which === 'songs'));
     $('tabPerform').setAttribute('aria-selected', String(which === 'perform'));
-    $('pSongs').hidden = which !== 'songs'; $('pPerform').hidden = which !== 'perform';
+    $('tabPick').setAttribute('aria-selected', String(which === 'pick'));
+    $('pSongs').hidden = which !== 'songs'; $('pPerform').hidden = which !== 'perform'; $('pPick').hidden = which !== 'pick';
     if (which !== 'songs' && lib.selecting) $('selDone').onclick();
     try { localStorage.setItem('hs.tab', which); } catch (e) { }
   }
   $('tabSongs').onclick = () => tab('songs');
   $('tabPerform').onclick = () => tab('perform');
+  $('tabPick').onclick = () => tab('pick');
   function applyAdmin() {
     $('newBtn').hidden = !S.admin; $('impBtn').hidden = !S.admin; $('bakBtn').hidden = !S.admin; $('newSet').hidden = S.mode === 'fb' && !S.profile; $('selBtn').hidden = S.mode === 'fb' && !S.profile;
     $('acctBtn').hidden = S.mode !== 'fb' || !S.uid;
-    $('selKey').hidden = !S.admin; $('selDel').hidden = !S.admin;
+    $('selKey').hidden = !S.admin; $('selDel').hidden = !S.admin; $('selTags').hidden = !S.admin;
     if (player.open) showSong(false);
     renderSetEditor();
   }
@@ -912,7 +1111,8 @@
     if (player.open && player.ctx.kind === 'set') { const st = S.set(player.ctx.id); if (st) player.ctx.name = st.name; }
     if (player.open) showSong(false);
   });
-  tab(localStorage.getItem('hs.tab') === 'perform' ? 'perform' : 'songs');
+  applyMode(); renderPickTags();
+  tab(['perform', 'pick'].includes(localStorage.getItem('hs.tab')) ? localStorage.getItem('hs.tab') : 'songs');
   renderSongs(); renderSets();
   S.init().then(applyAdmin);
 }

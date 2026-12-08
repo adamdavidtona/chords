@@ -88,4 +88,16 @@ export async function writeMany(col, rows, onStep) {
   }
   return done;
 }
+// Update many existing documents at once: rows = [{id, data}]
+export async function setMany(col, rows, onStep) {
+  let done = 0;
+  for (let i = 0; i < rows.length; i += 200) {
+    const batch = F.writeBatch(db);
+    rows.slice(i, i + 200).forEach((r) => batch.set(F.doc(db, col, r.id), r.data));
+    await batch.commit();
+    done += Math.min(200, rows.length - i);
+    if (onStep) onStep(done);
+  }
+  return done;
+}
 export const remove = (col, id) => F.deleteDoc(F.doc(db, col, id));
