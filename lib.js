@@ -1297,6 +1297,9 @@
     if (player.open && player.ctx.kind === 'set') { const st = S.set(player.ctx.id); if (st) player.ctx.name = st.name; }
     if (player.open) showSong(false);
   });
+  // sticky top: keep the mode switch and the songs search bar under the header while scrolling
+  const stickTops = () => { const r = document.documentElement.style; r.setProperty('--hh', document.querySelector('header.top').offsetHeight + 'px'); r.setProperty('--mh', $('mbw').offsetHeight + 'px'); };
+  window.addEventListener('resize', stickTops); stickTops();
   applyMode(); renderPickTags();
   tab(['perform', 'pick'].includes(localStorage.getItem('hs.tab')) ? localStorage.getItem('hs.tab') : 'songs');
   renderSongs(); renderSets();
