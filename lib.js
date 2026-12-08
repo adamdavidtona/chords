@@ -203,7 +203,7 @@
       else toast('That change could not be saved. Try again.');
     }
   };
-  const songData = (s) => ({ title: s.title, origKey: s.origKey, key: s.key || '', spell: s.spell || '', font: s.font || 'calibri', text: s.text, tags: Array.isArray(s.tags) ? s.tags : [], link: s.link || '' });
+  const songData = (s) => ({ title: s.title, origKey: s.origKey, key: s.key || '', spell: s.spell || '', font: s.font || 'calibri', text: s.text, tags: Array.isArray(s.tags) ? s.tags : [], link: s.link || '', lyrics: typeof s.lyrics === 'string' ? s.lyrics : '' });
   const setData = (s) => ({ name: s.name, mode: s.mode || 'chords', items: s.items.map((i) => ({ id: i.id, key: i.key || '', spell: i.spell || '' })) });
 
   function showBanner(t) { $('banner').textContent = t; $('banner').hidden = false; }
@@ -259,6 +259,18 @@
     return es > en ? 'ES' : 'EN';
   }
   const lyricsOnly = (text) => (text || '').split('\n').filter((l) => !CT.isChordLine(l)).join('\n');
+  // Lyrics for Song Leader mode: chord lines removed, and the extra spaces that only lined up chords taken out
+  function autoLyrics(text) {
+    const out = [];
+    lyricsOnly(text).split('\n').forEach((l) => {
+      const t = l.replace(/[ \t\u00a0]{2,}/g, ' ').trim();
+      if (!t && (!out.length || !out[out.length - 1])) return; // no leading or doubled blank lines
+      out.push(t);
+    });
+    while (out.length && !out[out.length - 1]) out.pop();
+    return out.join('\n');
+  }
+  const leaderText = (s) => (s && typeof s.lyrics === 'string' && s.lyrics.trim() ? s.lyrics : autoLyrics(s && s.text));
   // Pick one song from the library (for linking)
   function pickSong(title, exclude) {
     return new Promise((res) => {
@@ -295,15 +307,14 @@
 
   /* ---------- song renderer: chords locked to their original spot ---------- */
   const LABEL = /^\s*(intro|verse|verso|estrofa|coro|chorus|pre-?coro|pre-?chorus|puente|bridge|final|outro|interludio|interlude|tag|ending|instrumental|refr[aá]n)\b[^\n]{0,24}$/i;
-  function renderSong(pre, text, n, spell, font) {
-    if (leader()) text = lyricsOnly(text);
-    pre.className = 'song f-' + (font || 'calibri');
+  function renderSong(pre, text, n, spell, font, plain) {
+    pre.className = 'song f-' + (font || 'calibri') + (plain ? ' lyr' : '');
     pre.textContent = '';
     const frag = document.createDocumentFragment();
     const chs = [];
     (text || '').split('\n').forEach((line, i) => {
       if (i) frag.appendChild(document.createTextNode('\n'));
-      if (CT.isChordLine(line)) {
+      if (!plain && CT.isChordLine(line)) {
         const cl = el('span', 'cl');
         const re = /\S+|\s+/g; let m;
         while ((m = re.exec(line))) {
@@ -469,9 +480,13 @@
   function openEditor(id) {
     const s = id ? S.song(id) : null;
     ed.id = id || null; ed.keyTouched = !!s;
-    $('edH').textContent = s ? 'Edit song' : 'New song';
+    ed.lyr = !!(s && leader()); ed.lyrReset = false; // in Song Leader mode, the pencil edits that mode's own lyrics only
+    document.querySelectorAll('.edChordOnly').forEach((x) => { x.hidden = ed.lyr; });
+    document.querySelectorAll('.edLyrOnly').forEach((x) => { x.hidden = !ed.lyr; });
+    $('edH').textContent = ed.lyr ? 'Edit Song Leader lyrics' : s ? 'Edit song' : 'New song';
     $('edTitle').value = s ? s.title : '';
-    $('edText').value = s ? s.text : '';
+    $('edText').value = s ? (ed.lyr ? leaderText(s) : s.text) : '';
+    $('edTextLabel').firstChild.textContent = ed.lyr ? 'Lyrics (Song Leader mode only)' : 'Paste the song';
     $('edFont').value = s ? (s.font || 'calibri') : (localStorage.getItem('hs.font') || 'calibri');
     const k = s ? s.origKey : '';
     if (k && ![...$('edKey').options].some((o) => o.value === k)) $('edKey').appendChild(new Option(k, k));
@@ -486,9 +501,9 @@
   function edPreview() {
     $('edText').className = 'paste f-' + $('edFont').value;
     const pre = $('edPrev');
-    renderSong(pre, $('edText').value.replace(/\r\n?/g, '\n').replace(/ /g, ' '), 0, 'sharp', $('edFont').value);
+    renderSong(pre, $('edText').value.replace(/\r\n?/g, '\n').replace(/ /g, ' '), 0, 'sharp', $('edFont').value, ed.lyr);
     fitSong(pre, 1);
-    if (!ed.keyTouched) {
+    if (!ed.keyTouched && !ed.lyr) {
       const first = CT.keyLabel($('edText').value, 0, 'sharp');
       if (first) { const p = parseKey(first); const name = keyName(p.idx, p.minor, p.spell || sigSpell(p.idx, p.minor), false); if ([...$('edKey').options].some((o) => o.value === name)) $('edKey').value = name; }
     }
@@ -498,8 +513,24 @@
   $('edFont').addEventListener('change', () => { localStorage.setItem('hs.font', $('edFont').value); edPreview(); });
   $('edKey').addEventListener('change', () => { ed.keyTouched = true; });
   $('edBack').onclick = () => { $('vEdit').hidden = true; };
+  $('edLyrReset').onclick = () => { const s = S.song(ed.id); if (!s) return; $('edText').value = autoLyrics(s.text); ed.lyrReset = true; edPreview(); toast('Back to the automatic lyrics. Tap Save to keep it.'); };
   $('edSave').onclick = async () => {
     const title = $('edTitle').value.trim();
+    if (ed.lyr) {
+      const old = S.song(ed.id); if (!old) return;
+      if (!title) { toast('Give the song a title.'); $('edTitle').focus(); return; }
+      let lyrics = $('edText').value.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
+      if (ed.lyrReset || lyrics.trim() === autoLyrics(old.text).trim()) lyrics = ''; // same as automatic: keep following the chords version
+      ed.lyrReset = false;
+      const data = Object.assign(songData(old), { title, lyrics, tags: TAGS.map((x) => x[0]).filter((x) => ed.tags.has(x)) });
+      $('edSave').disabled = true;
+      try {
+        await S.write('songs', ed.id, data);
+        if ((old.link || '') !== ed.link) await linkSongs(Object.assign({}, old, data, { id: ed.id }), ed.link ? S.song(ed.link) : null);
+        $('vEdit').hidden = true; toast('Saved. The chords version is unchanged.');
+      } catch (e) { } finally { $('edSave').disabled = false; }
+      return;
+    }
     const text = $('edText').value.replace(/\r\n?/g, '\n').replace(/ /g, ' ');
     const origKey = $('edKey').value;
     if (!title) { toast('Give the song a title.'); $('edTitle').focus(); return; }
@@ -533,7 +564,7 @@
   /* ---------- backup: download every song (and setlist) as one file; Import can read it back ---------- */
   $('bakBtn').onclick = () => {
     const songs = S.songs.slice().sort((a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' }))
-      .map((s) => ({ title: s.title || '', origKey: s.origKey || '', key: s.key || '', spell: s.spell || '', font: s.font || '', tags: tagsOf(s), linkTitle: (S.song(s.link) || {}).title || '', text: s.text || '' }));
+      .map((s) => ({ title: s.title || '', origKey: s.origKey || '', key: s.key || '', spell: s.spell || '', font: s.font || '', tags: tagsOf(s), lyrics: s.lyrics || '', linkTitle: (S.song(s.link) || {}).title || '', text: s.text || '' }));
     const byId = new Map(S.songs.map((s) => [s.id, s.title]));
     const setlists = S.allSets().map((st) => ({ name: st.name || '', mode: setMode(st), shared: !!st.shared, owner: st.ownerName || '', songs: (st.items || []).map((i) => ({ title: byId.get(i.id) || '(deleted song)', key: i.key || '' })) }));
     const data = { app: 'Half Step', exportedAt: new Date().toISOString(), count: songs.length, songs, setlists };
@@ -552,7 +583,7 @@
     try { rows = JSON.parse(await f.text()); if (!Array.isArray(rows)) rows = rows.songs; } catch (e) { rows = null; }
     if (!Array.isArray(rows)) { toast('That file isn\'t a song import file.'); return; }
     rows = rows.filter((r) => r && typeof r.title === 'string' && typeof r.text === 'string' && r.title.trim() && r.text.trim())
-      .map((r) => ({ title: r.title.trim(), origKey: parseKey(r.origKey || '') ? r.origKey.trim() : 'C', text: r.text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' '), font: r.font || 'arial', key: r.key || '', spell: r.spell || '', tags: Array.isArray(r.tags) ? r.tags.filter((t) => TAGS.some((x) => x[0] === t)) : [], link: '', linkTitle: r.linkTitle || '' }));
+      .map((r) => ({ title: r.title.trim(), origKey: parseKey(r.origKey || '') ? r.origKey.trim() : 'C', text: r.text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' '), font: r.font || 'arial', key: r.key || '', spell: r.spell || '', tags: Array.isArray(r.tags) ? r.tags.filter((t) => TAGS.some((x) => x[0] === t)) : [], link: '', lyrics: typeof r.lyrics === 'string' ? r.lyrics : '', linkTitle: r.linkTitle || '' }));
     if (!rows.length) { toast('No songs found in that file.'); return; }
     const have = new Set(S.songs.map((s) => (s.title || '').trim().toLowerCase()));
     const fresh = rows.filter((r) => !have.has(r.title.toLowerCase()));
@@ -621,7 +652,7 @@
     $('plLang').textContent = other ? langOf(s) + ' → ' + langOf(other) : '+ Link';
     $('plLang').title = other ? 'Switch to ' + other.title : 'Link this song with its other language version';
     const pre = $('plSong');
-    renderSong(pre, s.text, n, player.spell, s.font);
+    if (leader()) renderSong(pre, leaderText(s), 0, 'sharp', s.font, true); else renderSong(pre, s.text, n, player.spell, s.font);
     fitSong(pre, player.zoom, $('vPlay').classList.contains('bare') ? (leader() ? 44 : 34) : (leader() ? 28 : 22));
     if (reset) $('plBody').scrollTop = 0;
     if (flash) { const sh = $('plSheet'); sh.classList.remove('flash'); void sh.offsetWidth; sh.classList.add('flash'); }
@@ -865,7 +896,7 @@
       pg.appendChild(el('h2', null, s.title));
       if (!leader()) pg.appendChild(el('div', 'pk', 'Key ' + keyName(b.idx, b.o.minor, b.spell, b.o.sol) + (n ? ' (original ' + s.origKey + ')' : '')));
       const pre = el('pre'); meas.appendChild(pre); pre.style.fontSize = '16px';
-      renderSong(pre, s.text, n, b.spell, s.font);
+      if (leader()) renderSong(pre, leaderText(s), 0, 'sharp', s.font, true); else renderSong(pre, s.text, n, b.spell, s.font);
       const w = pre.scrollWidth, h = pre.scrollHeight;
       const fs = Math.max(8, Math.min(leader() ? 24 : 20, 16 * W / w, 16 * (H - 60) / h));
       pre.style.fontSize = fs.toFixed(2) + 'px';

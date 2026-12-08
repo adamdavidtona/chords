@@ -252,8 +252,8 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
     <div class="form" style="max-width:1000px;margin:0 auto">
       <div class="row2">
         <label>Title<input id="edTitle" type="text" autocomplete="off" placeholder="Song title"></label>
-        <label>Original key<select id="edKey"></select></label>
-        <label>Font<select id="edFont">
+        <label class="edChordOnly">Original key<select id="edKey"></select></label>
+        <label class="edChordOnly">Font<select id="edFont">
           <option value="calibri">Calibri (Word default)</option>
           <option value="arial">Arial</option>
           <option value="times">Times New Roman</option>
@@ -265,8 +265,10 @@ textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--li
         <div style="display:grid;gap:6px"><b style="font-size:14px">Tags</b><div class="chips" id="edTags"></div></div>
         <div style="display:grid;gap:6px"><b style="font-size:14px">Other language version</b><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="edLink" type="button" style="max-width:100%;overflow:hidden;text-overflow:ellipsis">None</button><button class="btn" id="edUnlink" type="button" hidden>Unlink</button></div></div>
       </div>
-      <label>Paste the song<textarea id="edText" class="paste f-calibri" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="Paste here, chords on their own line above the lyrics."></textarea></label>
-      <p class="note" style="margin:0">Spaces are saved exactly as pasted. Pick the font the song was written in, so the chords land on the same letters as in Word.</p>
+      <p class="note edLyrOnly" hidden style="margin:0">These lyrics are only for Song Leader mode. The chords version of this song stays exactly as it is. Chord lines and alignment spaces were taken out automatically; edit anything you like.</p>
+      <label id="edTextLabel">Paste the song<textarea id="edText" class="paste f-calibri" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="Paste here, chords on their own line above the lyrics."></textarea></label>
+      <div class="acts edLyrOnly" hidden style="justify-content:flex-start"><button class="btn" id="edLyrReset" type="button">Reset to automatic lyrics</button></div>
+      <p class="note edChordOnly" style="margin:0">Spaces are saved exactly as pasted. Pick the font the song was written in, so the chords land on the same letters as in Word.</p>
       <div class="ptitle">Preview</div>
       <div class="sheet"><pre class="song" id="edPrev"></pre></div>
       <div class="acts"><button class="btn danger" id="edDel" type="button" hidden>Delete song</button></div>
