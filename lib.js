@@ -1,5 +1,5 @@
 {
-  const APP_VERSION = '29';
+  const APP_VERSION = '30';
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
