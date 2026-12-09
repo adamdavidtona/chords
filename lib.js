@@ -1,5 +1,5 @@
 {
-  const APP_VERSION = '30';
+  const APP_VERSION = '31';
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -1208,6 +1208,15 @@
       draw();
     });
   };
+
+  // Dark mode: only when the person turns it on (never follows the phone setting)
+  function setTheme(dark) {
+    if (dark) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
+    try { localStorage.setItem('hs.theme', dark ? 'dark' : 'light'); } catch (e) {}
+    $('themeBtn').setAttribute('aria-label', dark ? 'Light mode' : 'Dark mode'); $('themeBtn').title = dark ? 'Light mode' : 'Dark mode';
+  }
+  $('themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme !== 'dark');
+  setTheme(document.documentElement.dataset.theme === 'dark');
 
   /* ---------- Pick: random songs by tags (and original key) ---------- */
   const pk = { tags: new Set(), result: [] };
