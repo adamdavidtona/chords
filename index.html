@@ -52,6 +52,11 @@ body:not(.leader) .leaderonly{display:none!important}
 .pick select,.pick input{min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
 .lang{min-height:36px;padding:0 10px;border-radius:18px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:14px;white-space:nowrap}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Dark mode (manual): neutral black/gray, white text, light blue chords and labels; same in both modes. Header and button colors stay as they are. */
+:root[data-theme=dark] body,:root[data-theme=dark] body.leader{--bg:#0b0b0b;--page:#161616;--ink:#ffffff;--mute:#a8a8a8;--line:#2e2e2e;--btn:#222222;--sel:#2a2a2a;--chord:#8fd0ff;--on:#8fd0ff}
+:root[data-theme=dark] pre.song .lab,:root[data-theme=dark] body.leader pre.song .lab{color:#8fd0ff}
+:root[data-theme=dark] pre.song .cl{color:#8fd0ff}
+:root[data-theme=dark] .chip:not([aria-pressed=true]){color:#fff}
 #themeBtn .sun{display:none}:root[data-theme=dark] #themeBtn .sun{display:inline}:root[data-theme=dark] #themeBtn .moon{display:none}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -252,7 +257,7 @@ pre.song.nob .fb{font-weight:inherit}
     <p class="note" id="count"></p>
     </div>
     <ul class="list" id="songList"></ul>
-    <p class="note" style="margin-top:14px"><span style="opacity:.6">Version 31</span></p>
+    <p class="note" style="margin-top:14px"><span style="opacity:.6">Version 32</span></p>
   </section>
 
   <section id="pPick" hidden>
