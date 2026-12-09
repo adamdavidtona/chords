@@ -1,6 +1,6 @@
 // Keeps the app itself available offline. Songs come from Firestore's own offline cache.
-const CACHE = 'halfstep-v32';
-const SHELL = ['./', 'index.html', 'lib.js', 'chords.js', 'fb.js', 'config.js', 'manifest.json', 'icon-192.png'];
+const CACHE = 'halfstep-v33';
+const SHELL = ['./', 'index.html', 'lib.js', 'chords.js', 'diagrams.js', 'fb.js', 'config.js', 'manifest.json', 'icon-192.png'];
 const LIBS = ['app', 'auth', 'firestore'].map((n) => 'https://www.gstatic.com/firebasejs/13.4.0/firebase-' + n + '.js');
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))).then(() => Promise.all(LIBS.map((u) => c.add(new Request(u, { mode: 'cors' })).catch(() => {}))))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

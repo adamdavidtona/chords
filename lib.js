@@ -1,5 +1,5 @@
 {
-  const APP_VERSION = '32';
+  const APP_VERSION = '33';
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -808,10 +808,19 @@
     player.open = true; player.list = list; player.idx = idx; player.ctx = ctx;
     $('vPlay').hidden = false; $('vPlay').classList.remove('bare');
     $('plStrip').hidden = ctx.kind !== 'set';
-    showSong(true);
+    showSong(true); keepAwake(true);
   }
+  // Keep the screen on while a song is open (phones would otherwise dim and lock mid-song)
+  let wakeLock = null;
+  async function keepAwake(on) {
+    try {
+      if (on && !wakeLock && 'wakeLock' in navigator && document.visibilityState === 'visible') { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+      else if (!on && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+    } catch (e) { wakeLock = null; }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && player.open) keepAwake(true); });
   function closePlayer() {
-    player.open = false; $('vPlay').hidden = true; $('vPlay').classList.remove('bare', 'ctl');
+    player.open = false; $('vPlay').hidden = true; $('vPlay').classList.remove('bare', 'ctl'); keepAwake(false);
     if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => { });
   }
   function curSong() { const e = player.list[player.idx]; return e ? S.song(e.id) : null; }
@@ -830,14 +839,30 @@
     $('plH').textContent = player.ctx.kind === 'set' ? (player.ctx.name || 'Setlist') + ' · ' + (player.idx + 1) + ' of ' + player.list.length : s.title;
     $('plTitle').textContent = s.title;
     $('plSub').textContent = leader() ? '' : 'Original key ' + s.origKey + (n ? ' · now in ' + keyName(player.to, b.o.minor, player.spell, b.o.sol) : '');
-    $('plSub').hidden = leader();
     const other = s.link && S.song(s.link);
     $('plLang').hidden = !(other || S.admin);
     $('plLang').textContent = other ? langOf(s) + ' → ' + langOf(other) : '+ Link';
     $('plLang').title = other ? 'Switch to ' + other.title : 'Link this song with its other language version';
     const pre = $('plSong');
+    const bi = !!(other && player.bi);
+    $('plBi').hidden = !other; $('plBi').textContent = bi ? 'One song' : 'Side by side';
+    $('plCols').classList.toggle('bi', bi); $('plCol2').hidden = !bi; $('plT1').hidden = !bi;
+    $('plTitle').hidden = bi; $('plSub').hidden = leader() || bi;
     if (leader()) renderSong(pre, leaderText(s), 0, 'sharp', s.font, true, leaderFmt(s)); else renderSong(pre, s.text, n, player.spell, s.font, false, s.fmt);
-    fitSong(pre, player.zoom, $('vPlay').classList.contains('bare') ? (leader() ? 44 : 34) : (leader() ? 28 : 22));
+    const maxFs = $('vPlay').classList.contains('bare') ? (leader() ? 44 : 34) : (leader() ? 28 : 22);
+    fitSong(pre, player.zoom, maxFs);
+    if (bi) {
+      // the other language version, in the same key as this one
+      const p2 = $('plSong2'); const ok = parseKey(other.origKey);
+      const n2 = ok ? mod(player.to - ok.idx) : 0;
+      $('plT1').textContent = s.title; $('plT2').textContent = other.title;
+      if (leader()) renderSong(p2, leaderText(other), 0, 'sharp', other.font, true, leaderFmt(other)); else renderSong(p2, other.text, n2, player.spell, other.font, false, other.fmt);
+      fitSong(p2, player.zoom, maxFs);
+      let fsn = Math.min(parseFloat(pre.style.fontSize), parseFloat(p2.style.fontSize));
+      if (leader()) fsn = Math.max(11, Math.min(fsn, pre.clientWidth / 14) * player.zoom); // lyrics wrap in narrow columns
+      const fs = fsn + 'px';
+      pre.style.fontSize = fs; p2.style.fontSize = fs;
+    }
     if (reset) $('plBody').scrollTop = 0;
     if (flash) { const sh = $('plSheet'); sh.classList.remove('flash'); void sh.offsetWidth; sh.classList.add('flash'); }
     $('plKeyName').textContent = keyName(player.to, b.o.minor, player.spell, b.o.sol);
@@ -868,6 +893,13 @@
   $('plPrev').onclick = () => go(-1);
   $('plNext').onclick = () => go(1);
   $('plBack').onclick = closePlayer;
+  player.bi = localStorage.getItem('hs.bi') === '1';
+  $('plBi').onclick = () => { player.bi = !player.bi; localStorage.setItem('hs.bi', player.bi ? '1' : '0'); showSong(false); };
+  // Tap a chord to see how to play it
+  $('plSheet').addEventListener('click', (e) => {
+    const ch = e.target.closest && e.target.closest('.ch'); if (!ch || leader()) return;
+    e.stopPropagation(); chordBox(ch.textContent.trim());
+  });
   $('plLang').onclick = async (e) => {
     e.stopPropagation();
     const s = curSong(); if (!s) return;
@@ -936,12 +968,59 @@
   document.addEventListener('keydown', (e) => {
     if (!player.open || !$('vEdit').hidden || $('modalHost').children.length) return;
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    if (e.key === 'ArrowUp') { e.preventDefault(); step(1); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); step(-1); }
-    else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); go(1); }
-    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+    // Foot pedals send Page Down / Page Up or the arrow keys: scroll the song, and at the end go to the next song
+    if (e.key === 'PageDown' || e.key === 'ArrowDown' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); turn(1); }
+    else if (e.key === 'PageUp' || e.key === 'ArrowUp') { e.preventDefault(); turn(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+    else if (e.key === '+' || e.key === '=') { e.preventDefault(); step(1); }
+    else if (e.key === '-' || e.key === '_') { e.preventDefault(); step(-1); }
     else if (e.key === 'Escape') { if ($('vPlay').classList.contains('bare')) setBare(false); else closePlayer(); }
   });
+  function turn(d) {
+    const b = $('plBody'); const max = b.scrollHeight - b.clientHeight;
+    if (d > 0 && b.scrollTop < max - 4) b.scrollBy({ top: b.clientHeight * 0.8, behavior: 'smooth' });
+    else if (d < 0 && b.scrollTop > 4) b.scrollBy({ top: -b.clientHeight * 0.8, behavior: 'smooth' });
+    else if (player.list.length > 1) { go(d); if (d < 0) setTimeout(() => { b.scrollTop = 0; }, 0); }
+  }
+  // Chord diagrams: guitar or piano, 5 ways to play each chord
+  const GUITAR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 2.5l2 2-3.2 3.2-.9-.1-4.3 4.3c.6 1.6.3 3.3-.9 4.4-.8.8-1.9 1.1-3 1.1-.2 1.3-.8 2.5-1.8 3.4-2 2-4.9 2.2-6.2.9s-1.1-4.2.9-6.2c.9-.9 2.1-1.5 3.4-1.8 0-1.1.3-2.2 1.1-3 1.1-1.2 2.8-1.5 4.4-.9l4.3-4.3-.1-.9z" fill="currentColor"/><circle cx="8.3" cy="15.7" r="1.4" fill="var(--btn)"/></svg>';
+  const PIANO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.3 5v15M12 5v15M16.7 5v15" stroke="currentColor" stroke-width="1.6"/><rect x="5.6" y="5" width="3.4" height="8" fill="currentColor"/><rect x="10.3" y="5" width="3.4" height="8" fill="currentColor"/><rect x="15" y="5" width="3.4" height="8" fill="currentColor"/></svg>';
+  function chordBox(token) {
+    const parts = token.split(/-(?=[A-G]|Do|Re|Mi|Fa|Sol|La|Si)/).filter((x) => CD.parse(x));
+    if (!parts.length) { toast('No diagram for ' + token + '.'); return; }
+    let part = 0, v = 0, inst = localStorage.getItem('hs.inst') === 'piano' ? 'piano' : 'guitar';
+    modal((box, close) => {
+      box.classList.add('cdbox');
+      const draw = () => {
+        box.textContent = '';
+        const c = CD.parse(parts[part]);
+        const head = el('div', 'cdhead');
+        const h = el('h3'); h.appendChild(el('span', 'cdname', c.name)); h.appendChild(document.createTextNode(' ')); h.appendChild(el('span', 'cdkind', CD.noteName(c.root, c.flat) + ' ' + c.label + (c.bass !== null && c.bass !== c.root ? ', ' + CD.noteName(c.bass, c.flat) + ' in the bass' : '')));
+        const sw = el('button', 'cdinst'); sw.type = 'button';
+        sw.innerHTML = (inst === 'guitar' ? PIANO_ICON : GUITAR_ICON) + '<span>' + (inst === 'guitar' ? 'Piano' : 'Guitar') + '</span>';
+        sw.title = 'Switch to ' + (inst === 'guitar' ? 'piano' : 'guitar');
+        sw.onclick = () => { inst = inst === 'guitar' ? 'piano' : 'guitar'; localStorage.setItem('hs.inst', inst); v = 0; draw(); };
+        head.append(h, sw); box.appendChild(head);
+        if (parts.length > 1) {
+          const row = el('div', 'cdparts');
+          parts.forEach((p, i) => { const b = el('button', 'chip', p); b.type = 'button'; b.setAttribute('aria-pressed', String(i === part)); b.onclick = () => { part = i; v = 0; draw(); }; row.appendChild(b); });
+          box.appendChild(row);
+        }
+        const g = inst === 'guitar' ? CD.guitar(c) : null; const pv = inst === 'piano' ? CD.piano(c) : null;
+        const list = g || pv.voicings; if (v >= list.length) v = 0;
+        const svg = (x) => (g ? CD.guitarSVG(x, c) : CD.pianoSVG(x, c));
+        const main = el('div', 'cdmain'); main.innerHTML = svg(list[v]); box.appendChild(main);
+        const lowF = (f) => { const p = f.filter((x) => x > 0); return p.length ? Math.min(...p) : 0; };
+        box.appendChild(el('p', 'cdcap', g ? 'Way ' + (v + 1) + ' of ' + list.length + (lowF(list[v]) > 1 && Math.max(...list[v]) > 4 ? ' · starts at fret ' + lowF(list[v]) : ' · near the top of the neck') : pv.labels[v]));
+        const vars = el('div', 'cdvars');
+        list.forEach((x, i) => { const b = el('button'); b.type = 'button'; b.setAttribute('aria-pressed', String(i === v)); b.setAttribute('aria-label', 'Way ' + (i + 1)); b.innerHTML = svg(x) + '<span>' + (i + 1) + '</span>'; b.onclick = () => { v = i; draw(); }; vars.appendChild(b); });
+        box.appendChild(vars);
+        const acts = el('div', 'acts'); const ok = el('button', 'btn go', 'Close'); ok.onclick = close; acts.appendChild(ok); box.appendChild(acts);
+      };
+      draw();
+    });
+  }
   let rsT; window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { if (player.open) showSong(false); if (!$('vEdit').hidden) edPreview(); }, 150); });
 
   /* ---------- Perform: setlists ---------- */

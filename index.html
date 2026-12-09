@@ -154,6 +154,32 @@ body.leader .drow .nav{min-height:58px}
 textarea.paste{width:100%;min-height:42vh;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--page);color:var(--ink);font-size:16px;line-height:1.4;white-space:pre;overflow:auto;tab-size:8;resize:vertical}
 .ptitle{font-weight:700;margin:6px 0 -4px}
 /* modal */
+#plCols.bi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(14px,3vw,40px)}
+#plCols .col{min-width:0}
+#plCols.bi pre.song.lyr{white-space:pre-wrap;overflow-wrap:break-word}
+#plCols .ct{font:700 clamp(15px,2.6vw,20px)/1.2 "Inter Tight",sans-serif;margin:0 0 8px;color:var(--mute)}
+body.leader #plCols .ct{text-align:center}
+#vPlay pre.song .ch{cursor:pointer;border-radius:4px}
+#vPlay pre.song .ch:hover{background:var(--sel)}
+.cdhead{display:flex;align-items:center;gap:10px}
+.cdhead h3{flex:1}
+.cdname{font-size:30px;font-weight:800;color:var(--chord)}
+.cdkind{color:var(--mute);font-size:15px;font-weight:500}
+.cdinst{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--btn);font-weight:700}
+.cdinst svg{width:22px;height:22px}
+.cdparts{display:flex;gap:6px;flex-wrap:wrap}
+.cdmain{display:flex;justify-content:center;color:var(--ink)}
+.cdmain .gd{width:min(230px,70vw)}.cdmain .pd{width:100%;max-width:460px}
+.cdvars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.cdvars button{border:1px solid var(--line);background:var(--btn);border-radius:10px;padding:4px 2px 2px;color:var(--ink);font-size:11px;font-weight:700}
+.cdvars button[aria-pressed=true]{border-color:var(--chord);box-shadow:0 0 0 2px var(--chord) inset}
+.cdvars svg{width:100%;height:auto;display:block}
+.cdcap{text-align:center;color:var(--mute);margin:0;font-size:14px}
+.gd .dot{fill:var(--ink)}.gd .dot.root{fill:var(--chord)}
+.pd .wk{fill:#fff;stroke:#777;stroke-width:1}.pd .bk{fill:#222;stroke:#000}
+.pd .wk.on{fill:#ffc9d6}.pd .bk.on{fill:#c2185b}.pd .on.root{fill:#b0123f}
+:root[data-theme=dark] .pd .wk.on{fill:#bfe4ff}:root[data-theme=dark] .pd .bk.on{fill:#2f7fbf}:root[data-theme=dark] .pd .on.root{fill:#5ab4ff}
+.pd .kl{fill:#111;font-weight:700}.pd .kb,.pd .bk.on + .kl{fill:#fff}.pd .wk.on.root + .kl{fill:#fff}
 .modal{position:fixed;inset:0;background:rgba(20,8,12,.55);display:flex;align-items:center;justify-content:center;z-index:30;padding:16px}
 .box{background:var(--page);border-radius:16px;width:min(520px,100%);max-height:90vh;overflow:auto;padding:18px;display:grid;gap:12px}
 .box h3{margin:0;font-size:20px}
@@ -257,7 +283,7 @@ pre.song.nob .fb{font-weight:inherit}
     <p class="note" id="count"></p>
     </div>
     <ul class="list" id="songList"></ul>
-    <p class="note" style="margin-top:14px"><span style="opacity:.6">Version 32</span></p>
+    <p class="note" style="margin-top:14px"><span style="opacity:.6">Version 33</span></p>
   </section>
 
   <section id="pPick" hidden>
@@ -364,11 +390,12 @@ pre.song.nob .fb{font-weight:inherit}
   <div class="vtop">
     <button class="icon" id="plBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="vtitle" id="plH"></div>
+    <button class="lang" id="plBi" type="button" hidden title="Show both language versions side by side">Side by side</button>
     <button class="lang" id="plLang" type="button" hidden></button>
     <button class="icon" id="plEdit" aria-label="Edit song" hidden><svg viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
     <button class="icon" id="plFull" aria-label="Full screen"><svg class="on" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="off" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </div>
-  <div class="vbody" id="plBody"><div class="sheet" id="plSheet"><h2 id="plTitle"></h2><p class="sk" id="plSub"></p><pre class="song" id="plSong"></pre></div></div>
+  <div class="vbody" id="plBody"><div class="sheet" id="plSheet"><h2 id="plTitle"></h2><p class="sk" id="plSub"></p><div id="plCols"><div class="col"><h3 class="ct" id="plT1" hidden></h3><pre class="song" id="plSong"></pre></div><div class="col" id="plCol2" hidden><h3 class="ct" id="plT2"></h3><pre class="song" id="plSong2"></pre></div></div></div></div>
   <div id="plBottom">
   <div class="strip" id="plStrip" hidden></div>
   <div class="dock">
@@ -421,6 +448,7 @@ pre.song.nob .fb{font-weight:inherit}
 <div class="toast" id="toast" role="status"></div>
 <script src="config.js"></script>
 <script src="chords.js"></script>
+<script src="diagrams.js"></script>
 <script src="lib.js"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
